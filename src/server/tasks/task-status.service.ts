@@ -10,7 +10,8 @@ import type { ChangeStatusInput } from '@/shared/task/task.schemas';
 import type { NotificationResult, TaskDetail } from '@/shared/task/task.types';
 
 import { clock } from './clock';
-import { getTaskDetail } from './task-query.service';
+import { toTaskDetail } from './task.mapper';
+import { TASK_SELECT } from './task.select';
 
 const ADMIN_ROLE = 'ADMIN';
 const NOT_FOUND_MESSAGE = '업무를 찾을 수 없습니다.';
@@ -45,39 +46,50 @@ export async function changeTaskStatus({
   const now = clock.now();
   const timestampData = status === TASK_STATUS.IN_PROGRESS ? { startedAt: now } : { completedAt: now };
 
-  const updated = await prisma.task.updateMany({
-    where: {
-      id,
-      version,
-      deletedAt: null,
-      status: prevStatus,
-      ...(user.role !== ADMIN_ROLE ? { assigneeId: user.id } : {}),
-    },
-    data: {
-      status,
-      ...timestampData,
-      version: { increment: 1 },
-    },
-  });
-
-  if (updated.count === 0) {
-    const existing = await prisma.task.findUnique({
-      where: { id },
-      select: { assigneeId: true, deletedAt: true },
+  const task = await prisma.$transaction(async (tx) => {
+    const updated = await tx.task.updateMany({
+      where: {
+        id,
+        version,
+        deletedAt: null,
+        status: prevStatus,
+        ...(user.role !== ADMIN_ROLE ? { assigneeId: user.id } : {}),
+      },
+      data: {
+        status,
+        ...timestampData,
+        version: { increment: 1 },
+      },
     });
 
-    if (!existing || existing.deletedAt !== null) {
+    if (updated.count === 0) {
+      const existing = await tx.task.findUnique({
+        where: { id },
+        select: { assigneeId: true, deletedAt: true },
+      });
+
+      if (!existing || existing.deletedAt !== null) {
+        throw new AppError(ERROR_CODE.NOT_FOUND, NOT_FOUND_MESSAGE);
+      }
+
+      if (user.role !== ADMIN_ROLE && existing.assigneeId !== user.id) {
+        throw new AppError(ERROR_CODE.FORBIDDEN, FORBIDDEN_MESSAGE);
+      }
+
+      throw new AppError(ERROR_CODE.CONFLICT, CONFLICT_MESSAGE);
+    }
+
+    const row = await tx.task.findUnique({
+      where: { id },
+      select: TASK_SELECT,
+    });
+
+    if (!row) {
       throw new AppError(ERROR_CODE.NOT_FOUND, NOT_FOUND_MESSAGE);
     }
 
-    if (user.role !== ADMIN_ROLE && existing.assigneeId !== user.id) {
-      throw new AppError(ERROR_CODE.FORBIDDEN, FORBIDDEN_MESSAGE);
-    }
-
-    throw new AppError(ERROR_CODE.CONFLICT, CONFLICT_MESSAGE);
-  }
-
-  const task = await getTaskDetail(id);
+    return toTaskDetail(row);
+  });
 
   let notification: NotificationResult = null;
   if (status === TASK_STATUS.COMPLETED && task.completedAt !== null && task.elapsedSeconds !== null) {
