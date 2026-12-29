@@ -5,21 +5,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isCanceledError, parseApiError } from '@/lib/api/api-error';
 import { apiClient } from '@/lib/api/axios-client';
 import { API_ERROR_MESSAGES, READ_TIMEOUT_MS } from '@/lib/constants/ui.constants';
-import { TASK_STATUS, type TaskStatus } from '@/shared/task/task-status';
-import type { TaskSummary } from '@/shared/task/task.types';
+import type { TaskDetail } from '@/shared/task/task.types';
 import type { UserSummary } from '@/shared/user/user.types';
+
+import { extractTaskDetails, isRecord } from './task-detail-guard';
 
 const TASKS_API_PATH = '/api/tasks';
 const USERS_API_PATH = '/api/users';
 
-const VALID_TASK_STATUSES: ReadonlySet<string> = new Set<string>([
-  TASK_STATUS.PENDING,
-  TASK_STATUS.IN_PROGRESS,
-  TASK_STATUS.COMPLETED,
-]);
-
 export interface UseTaskListResult {
-  tasks: TaskSummary[];
+  tasks: TaskDetail[];
   users: UserSummary[];
   isLoading: boolean;
   error: string | null;
@@ -27,30 +22,8 @@ export interface UseTaskListResult {
   usersError: string | null;
   refetchTasks: (options?: { silent?: boolean }) => Promise<boolean>;
   refetchUsers: () => Promise<void>;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function isTaskStatus(value: unknown): value is TaskStatus {
-  return typeof value === 'string' && VALID_TASK_STATUSES.has(value);
-}
-
-function isTaskSummary(value: unknown): value is TaskSummary {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.assigneeId === 'string' &&
-    typeof value.assigneeName === 'string' &&
-    typeof value.dueDate === 'string' &&
-    isTaskStatus(value.status) &&
-    typeof value.version === 'number'
-  );
+  replaceTask: (updated: TaskDetail) => void;
+  removeTask: (taskId: string) => void;
 }
 
 function isUserSummary(value: unknown): value is UserSummary {
@@ -59,14 +32,6 @@ function isUserSummary(value: unknown): value is UserSummary {
   }
 
   return typeof value.id === 'string' && typeof value.displayName === 'string';
-}
-
-function extractTasks(data: unknown): TaskSummary[] | null {
-  if (!isRecord(data) || !Array.isArray(data.tasks) || !data.tasks.every(isTaskSummary)) {
-    return null;
-  }
-
-  return data.tasks;
 }
 
 function extractUsers(data: unknown): UserSummary[] | null {
@@ -78,7 +43,7 @@ function extractUsers(data: unknown): UserSummary[] | null {
 }
 
 export function useTaskList(assigneeId: string): UseTaskListResult {
-  const [tasks, setTasks] = useState<TaskSummary[]>([]);
+  const [tasks, setTasks] = useState<TaskDetail[]>([]);
   const [users, setUsers] = useState<UserSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +82,7 @@ export function useTaskList(assigneeId: string): UseTaskListResult {
           return true;
         }
 
-        const nextTasks = extractTasks(response.data);
+        const nextTasks = extractTaskDetails(response.data);
         if (!nextTasks) {
           if (!silent) {
             setTasks([]);
@@ -192,6 +157,20 @@ export function useTaskList(assigneeId: string): UseTaskListResult {
     }
   }, []);
 
+  const replaceTask = useCallback((updated: TaskDetail) => {
+    setTasks((prev) => {
+      const index = prev.findIndex((item) => item.id === updated.id);
+      if (index === -1) return prev;
+      const next = [...prev];
+      next[index] = updated;
+      return next;
+    });
+  }, []);
+
+  const removeTask = useCallback((taskId: string) => {
+    setTasks((prev) => prev.filter((item) => item.id !== taskId));
+  }, []);
+
   useEffect(() => {
     void refetchTasks();
 
@@ -217,5 +196,7 @@ export function useTaskList(assigneeId: string): UseTaskListResult {
     usersError,
     refetchTasks,
     refetchUsers,
+    replaceTask,
+    removeTask,
   };
 }

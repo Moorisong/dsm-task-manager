@@ -8,14 +8,14 @@ import { Button } from '@/components/web/ui/button';
 import { isCanceledError, parseApiError } from '@/lib/api/api-error';
 import { apiClient } from '@/lib/api/axios-client';
 import { READ_TIMEOUT_MS, ROUTE_PATHS, TASK_MESSAGES, type UiUserRole } from '@/lib/constants/ui.constants';
-import type { TaskDetail, TaskSummary } from '@/shared/task/task.types';
+import type { TaskDetail } from '@/shared/task/task.types';
 
 import { DeleteTaskDialog } from './delete-task-dialog';
 import { extractTaskDetail } from './task-detail-guard';
 import { TaskFilter } from './task-filter';
 import { TaskFormDialog } from './task-form-dialog';
 import { TaskList } from './task-list';
-import { useTaskDetail, type TaskDetailViewState } from './use-task-detail';
+import { useTaskCardActions } from './use-task-card-actions';
 import { useTaskList } from './use-task-list';
 
 const ASSIGNEE_QUERY_KEY = 'assigneeId';
@@ -57,10 +57,19 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const assigneeId = searchParams.get(ASSIGNEE_QUERY_KEY) ?? initialAssigneeId ?? '';
   const isAdmin = currentUser.role === 'ADMIN';
-  const { tasks, users, isLoading, error, isUsersLoading, usersError, refetchTasks, refetchUsers } =
-    useTaskList(assigneeId);
+  const {
+    tasks,
+    users,
+    isLoading,
+    error,
+    isUsersLoading,
+    usersError,
+    refetchTasks,
+    refetchUsers,
+    replaceTask,
+    removeTask,
+  } = useTaskList(assigneeId);
 
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [formState, setFormState] = useState<TaskFormState>(CLOSED_FORM_STATE);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTaskTarget | null>(null);
 
@@ -68,7 +77,7 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
   const editAbortRef = useRef<AbortController | null>(null);
   const editRequestSeqRef = useRef(0);
 
-  const detailCurrentUser = useMemo(
+  const cardCurrentUser = useMemo(
     () => ({ id: currentUser.id, role: currentUser.role }),
     [currentUser.id, currentUser.role],
   );
@@ -85,43 +94,23 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const handleTaskMissing = useCallback(
     async (missingTaskId: string) => {
-      setExpandedTaskId((prev) => (prev === missingTaskId ? null : prev));
+      removeTask(missingTaskId);
       await refreshTasksWithWarning({ silent: true });
     },
-    [refreshTasksWithWarning],
+    [refreshTasksWithWarning, removeTask],
   );
 
-  const {
-    detail,
-    isLoading: isDetailLoading,
-    loadError: detailLoadError,
-    isStale: isDetailStale,
-    needsRefresh: detailNeedsRefresh,
-    actionError: detailActionError,
-    isUpdating: isDetailUpdating,
-    reloadDetail,
-    syncEditedTask,
-    handleStatusChange: changeTaskStatus,
-  } = useTaskDetail({ expandedTaskId, onTaskChanged: handleSilentRefresh, onTaskMissing: handleTaskMissing });
-
-  const detailState = useMemo<TaskDetailViewState>(
-    () => ({
-      detail,
-      isLoading: isDetailLoading,
-      loadError: detailLoadError,
-      isStale: isDetailStale,
-      needsRefresh: detailNeedsRefresh,
-      actionError: detailActionError,
-      isUpdating: isDetailUpdating,
-    }),
-    [detail, isDetailLoading, detailLoadError, isDetailStale, detailNeedsRefresh, detailActionError, isDetailUpdating],
-  );
+  const { cardStates, handleStatusChange, reloadTask, clearCardState, pruneCardStates } = useTaskCardActions({
+    onTaskUpdated: replaceTask,
+    onAfterTaskMutated: handleSilentRefresh,
+    onTaskMissing: handleTaskMissing,
+  });
 
   useEffect(() => {
-    if (!isLoading && error === null && expandedTaskId !== null) {
-      if (!tasks.some((task) => task.id === expandedTaskId)) setExpandedTaskId(null);
+    if (!isLoading && error === null) {
+      pruneCardStates(new Set(tasks.map((task) => task.id)));
     }
-  }, [error, expandedTaskId, isLoading, tasks]);
+  }, [error, isLoading, pruneCardStates, tasks]);
 
   useEffect(() => () => editAbortRef.current?.abort(), []);
 
@@ -157,12 +146,8 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     setFormState({ open: true, mode: 'create', task: null });
   }, [captureTriggerFocus, isAdmin]);
 
-  const handleToggleTask = useCallback((taskId: string) => {
-    setExpandedTaskId((prev) => (prev === taskId ? null : taskId));
-  }, []);
-
   const handleEditTask = useCallback(
-    async (task: TaskSummary) => {
+    async (task: TaskDetail) => {
       if (!isAdmin) return;
       captureTriggerFocus();
       editAbortRef.current?.abort();
@@ -188,17 +173,17 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         const parsed = parseApiError(err);
         if (parsed.status === 404) {
           showErrorToast(TASK_MESSAGES.NOT_FOUND);
-          await refetchTasks({ silent: true });
+          await handleTaskMissing(task.id);
           return;
         }
         showErrorToast(parsed.message);
       }
     },
-    [captureTriggerFocus, isAdmin, refetchTasks, showErrorToast],
+    [captureTriggerFocus, handleTaskMissing, isAdmin, showErrorToast],
   );
 
   const handleDeleteTask = useCallback(
-    (task: TaskSummary) => {
+    (task: TaskDetail) => {
       if (!isAdmin) return;
       captureTriggerFocus();
       setDeleteTarget({ id: task.id, title: task.title, version: task.version });
@@ -208,10 +193,11 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const handleTaskSaved = useCallback(
     async (saved: TaskDetail) => {
-      syncEditedTask(saved);
+      clearCardState(saved.id);
+      replaceTask(saved);
       await refreshTasksWithWarning({ silent: true });
     },
-    [refreshTasksWithWarning, syncEditedTask],
+    [clearCardState, refreshTasksWithWarning, replaceTask],
   );
 
   const handleCloseForm = useCallback(() => {
@@ -224,12 +210,11 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     restoreTriggerFocus();
   }, [restoreTriggerFocus]);
 
-  const handleReloadDetail = useCallback(() => void reloadDetail(), [reloadDetail]);
-  const handleStatusChange = useCallback(() => {
-    if (detail) void changeTaskStatus(detail);
-  }, [changeTaskStatus, detail]);
   const handleRetryTasks = useCallback(() => void refetchTasks(), [refetchTasks]);
   const handleRetryUsers = useCallback(() => void refetchUsers(), [refetchUsers]);
+  const handleCardStatusChange = useCallback((task: TaskDetail) => void handleStatusChange(task), [handleStatusChange]);
+  const handleCardReload = useCallback((taskId: string) => void reloadTask(taskId), [reloadTask]);
+  const handleCardEdit = useCallback((task: TaskDetail) => void handleEditTask(task), [handleEditTask]);
 
   return (
     <section className="flex flex-col gap-5">
@@ -257,14 +242,12 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         isLoading={isLoading}
         error={error}
         isFiltered={assigneeId.trim().length > 0}
-        currentUser={detailCurrentUser}
-        expandedTaskId={expandedTaskId}
-        detailState={detailState}
+        currentUser={cardCurrentUser}
+        cardStates={cardStates}
         onRetry={handleRetryTasks}
-        onToggleTask={handleToggleTask}
-        onReloadDetail={handleReloadDetail}
-        onStatusChange={handleStatusChange}
-        onEditTask={(task) => void handleEditTask(task)}
+        onStatusChange={handleCardStatusChange}
+        onReloadTask={handleCardReload}
+        onEditTask={handleCardEdit}
         onDeleteTask={handleDeleteTask}
       />
 
