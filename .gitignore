@@ -1,5 +1,23 @@
-
-
 # AI agent working rules
 docs
 .antigravity
+
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS & misc
+.DS_Store
+*.log
+npm-debug.log*
+*.tsbuildinfo
