@@ -61,8 +61,8 @@ test.describe('E03 대시보드 집계 및 연동', () => {
 
     // 4. 담당자별 업무 현황 표 (0건 사용자 D 포함, 기본 정렬: 남은 업무 많은 순·가나다순)
     const workloadTable = page.getByRole('table');
-    await expect(page.getByLabel('정렬 기준')).toHaveValue('remaining');
-    await expect(page.getByLabel('정렬 방향')).toHaveValue('desc');
+    const remainingHeader = workloadTable.getByRole('columnheader', { name: '남은 업무' });
+    await expect(remainingHeader).toHaveAttribute('aria-sort', 'descending');
 
     const rowB = workloadTable.getByRole('row').filter({ hasText: E2E_DISPLAY_NAMES.USER_B });
     const rowC = workloadTable.getByRole('row').filter({ hasText: E2E_DISPLAY_NAMES.USER_C });
@@ -71,10 +71,12 @@ test.describe('E03 대시보드 집계 및 연동', () => {
     await expect(rowC.locator('td')).toHaveText(['3', '1', '1', '1', '2']);
     await expect(rowD.locator('td')).toHaveText(['0', '0', '0', '0', '0']);
 
-    // 정렬 방향을 적은 순으로 변경 시 0건 담당자(가나다순 관리자 A)가 상단으로 이동
-    await page.getByLabel('정렬 방향').selectOption('asc');
+    // 남은 업무 컬럼 제목 재클릭 시 오름차순 전환 (0건 담당자 가나다순 관리자 A가 상단)
+    await remainingHeader.getByRole('button', { name: '남은 업무' }).click();
+    await expect(remainingHeader).toHaveAttribute('aria-sort', 'ascending');
     await expect(workloadTable.locator('tbody tr').first()).toContainText(E2E_DISPLAY_NAMES.ADMIN_A);
-    await page.getByLabel('정렬 방향').selectOption('desc');
+    await remainingHeader.getByRole('button', { name: '남은 업무' }).click();
+    await expect(remainingHeader).toHaveAttribute('aria-sort', 'descending');
 
     // 5. 담당자 클릭 시 /tasks?assigneeId= 이동 및 필터 일치 확인
     await rowB.getByRole('link', { name: E2E_DISPLAY_NAMES.USER_B }).click();

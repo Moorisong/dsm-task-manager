@@ -1,10 +1,10 @@
 'use client';
 
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/web/ui/card';
-import { Select } from '@/components/web/ui/select';
 import { ROUTE_PATHS } from '@/lib/constants/ui.constants';
 import { cn } from '@/lib/utils';
 import type { AssigneeWorkload, DashboardTotals } from '@/shared/dashboard/dashboard.types';
@@ -13,11 +13,11 @@ export interface WorkloadTableProps {
   assignees: AssigneeWorkload[];
 }
 
-type SortKey = keyof DashboardTotals;
+type SortKey = 'assigneeName' | keyof DashboardTotals;
 type SortDirection = 'desc' | 'asc';
 
 interface WorkloadColumnMeta {
-  key: SortKey;
+  key: keyof DashboardTotals;
   label: string;
   cellClass: string;
 }
@@ -37,79 +37,62 @@ function buildAssigneeTasksHref(assigneeId: string): string {
   return `${ROUTE_PATHS.TASKS}?assigneeId=${encodeURIComponent(assigneeId)}`;
 }
 
-function isSortKey(value: string): value is SortKey {
-  return WORKLOAD_COLUMNS.some((column) => column.key === value);
-}
-
-function isSortDirection(value: string): value is SortDirection {
-  return value === 'desc' || value === 'asc';
+function getSortIcon(isSorted: boolean, direction: SortDirection) {
+  if (!isSorted) {
+    return <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />;
+  }
+  return direction === 'asc' ? (
+    <ArrowUp className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+  ) : (
+    <ArrowDown className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+  );
 }
 
 export function WorkloadTable({ assignees }: WorkloadTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>(DEFAULT_SORT_KEY);
   const [sortDirection, setSortDirection] = useState<SortDirection>(DEFAULT_SORT_DIRECTION);
 
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+      return;
+    }
+    setSortKey(key);
+    setSortDirection(key === 'assigneeName' ? 'asc' : 'desc');
+  };
+
   const sortedAssignees = useMemo(() => {
     const multiplier = sortDirection === 'desc' ? -1 : 1;
     return [...assignees].sort((a, b) => {
+      if (sortKey === 'assigneeName') {
+        const nameDiff = a.assigneeName.localeCompare(b.assigneeName, 'ko');
+        if (nameDiff !== 0) {
+          return nameDiff * multiplier;
+        }
+        return a.assigneeId.localeCompare(b.assigneeId);
+      }
+
       const diff = a[sortKey] - b[sortKey];
       if (diff !== 0) {
         return diff * multiplier;
       }
-      return a.assigneeName.localeCompare(b.assigneeName, 'ko');
+      const nameDiff = a.assigneeName.localeCompare(b.assigneeName, 'ko');
+      if (nameDiff !== 0) {
+        return nameDiff;
+      }
+      return a.assigneeId.localeCompare(b.assigneeId);
     });
   }, [assignees, sortDirection, sortKey]);
 
+  const isAssigneeSorted = sortKey === 'assigneeName';
+
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <CardTitle>담당자별 업무 현황</CardTitle>
-          <p className="text-xs text-slate-500">담당자를 선택하면 해당 담당자의 업무 목록으로 이동합니다.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="workload-sort-key" className="whitespace-nowrap text-xs font-medium text-slate-600">
-              정렬 기준
-            </label>
-            <Select
-              id="workload-sort-key"
-              value={sortKey}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (isSortKey(next)) {
-                  setSortKey(next);
-                }
-              }}
-              className="h-9 w-28 text-xs"
-            >
-              {WORKLOAD_COLUMNS.map((column) => (
-                <option key={column.key} value={column.key}>
-                  {column.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="workload-sort-direction" className="whitespace-nowrap text-xs font-medium text-slate-600">
-              정렬 방향
-            </label>
-            <Select
-              id="workload-sort-direction"
-              value={sortDirection}
-              onChange={(event) => {
-                const next = event.target.value;
-                if (isSortDirection(next)) {
-                  setSortDirection(next);
-                }
-              }}
-              className="h-9 w-24 text-xs"
-            >
-              <option value="desc">많은 순</option>
-              <option value="asc">적은 순</option>
-            </Select>
-          </div>
-        </div>
+      <CardHeader className="space-y-1">
+        <CardTitle>담당자별 업무 현황</CardTitle>
+        <p className="text-xs text-slate-500">
+          담당자를 선택하면 해당 담당자의 업무 목록으로 이동합니다. 컬럼 제목을 클릭하면 정렬됩니다.
+        </p>
       </CardHeader>
       <CardContent className="px-0 pb-0">
         {sortedAssignees.length === 0 ? (
@@ -119,8 +102,25 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
             <table className="w-full min-w-[520px] border-collapse text-sm">
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50 text-slate-600">
-                  <th scope="col" className="px-6 py-3 text-left font-medium">
-                    담당자
+                  <th
+                    scope="col"
+                    aria-sort={isAssigneeSorted ? (sortDirection === 'desc' ? 'descending' : 'ascending') : 'none'}
+                    className={cn(
+                      'px-6 py-3 text-left whitespace-nowrap',
+                      isAssigneeSorted ? 'bg-blue-50 font-semibold text-blue-800' : 'font-medium',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort('assigneeName')}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-sm transition-colors hover:text-blue-700',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1',
+                      )}
+                    >
+                      <span>담당자</span>
+                      {getSortIcon(isAssigneeSorted, sortDirection)}
+                    </button>
                   </th>
                   {WORKLOAD_COLUMNS.map((column) => {
                     const isSorted = column.key === sortKey;
@@ -134,7 +134,17 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
                           isSorted ? 'bg-blue-50 font-semibold text-blue-800' : 'font-medium',
                         )}
                       >
-                        {column.label}
+                        <button
+                          type="button"
+                          onClick={() => handleSort(column.key)}
+                          className={cn(
+                            'inline-flex items-center justify-end gap-1 rounded-sm transition-colors hover:text-blue-700',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1',
+                          )}
+                        >
+                          <span>{column.label}</span>
+                          {getSortIcon(isSorted, sortDirection)}
+                        </button>
                       </th>
                     );
                   })}
@@ -143,7 +153,13 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
               <tbody className="divide-y divide-slate-200 bg-white">
                 {sortedAssignees.map((item) => (
                   <tr key={item.assigneeId} className="transition-colors hover:bg-slate-50/80">
-                    <th scope="row" className="px-6 py-3 text-left font-medium text-slate-900">
+                    <th
+                      scope="row"
+                      className={cn(
+                        'px-6 py-3 text-left font-medium text-slate-900',
+                        isAssigneeSorted && 'bg-blue-50/60',
+                      )}
+                    >
                       <Link
                         href={buildAssigneeTasksHref(item.assigneeId)}
                         className={cn(
