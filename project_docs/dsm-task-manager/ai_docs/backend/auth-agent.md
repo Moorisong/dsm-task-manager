@@ -1,0 +1,61 @@
+# Auth (Auth.js·bcrypt·로그인 제한) Agent Reference
+
+## 📝 1. 연동 기획 명세 ([dsm-task-manager-api.md §4](../../human_docs/backend/dsm-task-manager-api.md))
+- 사전 생성 계정 로그인(회원가입·소셜·비밀번호 찾기 없음). Auth.js Credentials 기본 인터페이스 사용, 별도 로그인 API 중복 구현 금지.
+- 로그인: 계정 조회 및 bcrypt 해시 검증, 세션 발급. 실패 시 **계정 존재 여부를 드러내지 않는 일반화된 메시지**.
+- 비밀번호: trim 금지, UTF-8 72바이트 초과 거부.
+- JWT 세션: **최초 로그인부터 최대 8시간, 갱신으로 연장 불가**, 만료 시 재로그인. HTTPS `Secure`·`HttpOnly`·`SameSite` 쿠키.
+- 로그인 실패 제한: 계정 및 IP 기준 5회/15분, 단일 PM2 프로세스 메모리. 계정 또는 IP 하나라도 5회 도달 시 제한 시작부터 15분 차단. 성공 시 **계정 기록만** 초기화(IP 유지). 만료 항목 정리. IP는 Nginx가 덮어쓴 헤더만 신뢰. 재시작 시 초기화 한계 명시.
+- 429 `RATE_LIMITED`. Auth.js 자체 응답은 기본 규격 유지, UI에서 일반화 오류로 변환.
+
+## 🤖 2. AI 개발 지침 및 설계 구조
+### 🎯 목적
+인증·세션 정책과 로그인 실패 제한을 서버에서 강제하고 다른 모듈에는 `auth()` 세션과 `getCurrentUser()`(user-agent)만 공개한다.
+
+### 📦 패키지 및 타깃 클래스 경로 구조
+```text
+src/auth.ts                                 # NextAuth 설정: { handlers, auth, signIn, signOut }
+src/app/api/auth/[...nextauth]/route.ts     # GET=handlers.GET, POST=제한 검사 래퍼 → handlers.POST
+src/server/auth/
+├── auth.constants.ts      # SESSION_MAX_AGE_SECONDS=8*60*60, LOGIN_MAX_FAILURES=5,
+│                          # LOGIN_WINDOW_MS=15*60*1000, LOGIN_BLOCK_MS=15*60*1000, BCRYPT_COST, CLIENT_IP_HEADER='x-real-ip'
+├── password.ts            # hashPassword(), verifyPassword() (72바이트 검사 포함), DUMMY_HASH
+├── login-rate-limiter.ts  # createLoginRateLimiter({ now }) 순수 로직 + 프로세스 단일 인스턴스
+├── client-ip.ts           # getClientIp(headers) — CLIENT_IP_HEADER만 사용
+├── credentials.ts         # authorizeCredentials(input, headers) — Auth.js authorize 본체
+└── session-policy.ts      # isLoginExpired(loginAtSec, nowSec) — 절대 만료 판정
+src/types/next-auth.d.ts   # Session.user.id/role, JWT.loginAt 타입 확장
+```
+
+### 🛠️ 개발 단계
+1. **password.ts:** `bcrypt`(설치 버전의 Node 22 호환 확인). `verifyPassword(plain, hash)`는 72바이트 초과면 bcrypt 호출 없이 false. 계정 미존재 시에도 `DUMMY_HASH`와 비교해 응답 시간 차이로 존재 여부가 노출되지 않게 한다.
+2. **login-rate-limiter.ts (가상 시각 주입):**
+   - 저장소 `Map<string, { failures: number; windowStart: number; blockedUntil: number | null }>`, 키 `account:${username}` / `ip:${ip}`.
+   - `isBlocked(username, ip)`: 두 키 중 하나라도 `blockedUntil > now`면 true.
+   - `recordFailure(username, ip)`: 각 키에 대해 `now - windowStart > LOGIN_WINDOW_MS`면 카운트 리셋 → `failures += 1` → `failures >= 5`이면 `blockedUntil = now + LOGIN_BLOCK_MS`.
+   - `recordSuccess(username)`: `account:` 키만 삭제(IP 유지).
+   - `sweepExpired()`: 차단 만료 또는 윈도 만료 항목 삭제. 각 공개 메서드 진입 시 호출(타이머·`setInterval` 금지 → 자원 누수 방지).
+   - 프로세스 단일 인스턴스는 `globalThis` 캐시(개발 HMR 중복 방지).
+3. **client-ip.ts:** `headers.get('x-real-ip')`만 사용(`X-Forwarded-For` 등 외부 전달 헤더 무시). 값이 없으면 고정 키 `'unknown'`(앱은 127.0.0.1 바인딩이라 운영에서는 항상 Nginx 경유).
+4. **credentials.ts — `authorizeCredentials`:**
+   1) `loginSchema` 검증 실패 → `null` 2) `isBlocked` → `RateLimitedSignin`(`CredentialsSignin` 확장, `code='rate_limited'`) throw 3) `username`으로 사용자 조회 4) `verifyPassword` 5) 실패 → `recordFailure` 후 `null` 6) 성공 → `recordSuccess` 후 `{ id, name: displayName, role }` 반환.
+5. **auth.ts:**
+   - `session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS }`, `pages: { signIn: '/login' }`.
+   - `callbacks.jwt`: 최초 로그인 시 `token.sub = user.id`, `token.role`, `token.loginAt = nowSec`. 이후 `isLoginExpired(token.loginAt, nowSec)`면 `null` 반환(세션 무효화) — 갱신(rolling)이 쿠키 만료를 늘려도 **절대 8시간**을 넘지 못함.
+   - `callbacks.session`: `session.user.id`, `session.user.role` 노출(UI 표시용). **API 권한 판단은 DB 재조회(user-agent `getCurrentUser`)로만** 수행.
+   - 쿠키: `AUTH_URL`이 https면 `__Secure-` 접두 쿠키(`Secure`·`HttpOnly`·`SameSite=Lax`). `AUTH_SECRET` env 필수.
+6. **route.ts POST 래퍼 (HTTP 429):** 요청 경로가 `/api/auth/callback/credentials`이면 `request.clone().formData()`에서 `username`을 읽고 `getClientIp`로 IP를 구해 `isBlocked`이면 `429 {code:'RATE_LIMITED', message}` 반환, 아니면 `handlers.POST`에 위임. (`authorize` 내부 검사는 방어적 이중 검사로 유지)
+   - ⚠️ 클라이언트 `signIn`이 429 응답을 어떻게 전달하는지 설치된 Auth.js 버전에서 확인한다. 매핑이 불가능하면 구현 전 대안(서버 액션 등)을 사용자에게 보고한다.
+7. **로그아웃:** `signOut()` 사용, 별도 API 구현 금지.
+
+## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
+- **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
+- **[플랫폼 락]:** Auth.js(Credentials, JWT) + bcrypt 전용. DB 세션 테이블·OAuth·외부 Redis 도입 금지(다중 프로세스 확장은 범위 밖).
+- **[하드코딩 금지]:** 제한 횟수·시간·쿠키 정책은 `auth.constants.ts`에서만 정의. 비밀값은 env.
+- 비밀번호·해시·JWT·쿠키 값 로그 금지. 실패 메시지는 "아이디 또는 비밀번호를 확인해 주세요." 단일 문구로 통일(상수화).
+
+## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
+- **U04 로그인 제한(가상 시각):** 계정 기준 5회 실패 후 제한(다른 IP여도), IP 기준 5회 실패 후 제한(다른 계정이어도), 4회까지는 허용, 제한 시작 후 15분 경과 시 해제(14분 59초는 유지), 성공 시 계정 기록만 초기화·IP 기록 유지, 만료 항목 정리 후 Map 크기 감소.
+- **I01 인증(통합):** 올바른 관리자/일반 계정 로그인 성공, 잘못된 비밀번호·없는 계정은 동일한 실패 응답, 로그아웃 후 보호 API 401, 최초 로그인 기준 8시간 경과 시 401(중간 갱신 요청이 있어도 연장 불가), 위조·무효 토큰 401, 제한 도달 시 429, 비밀번호 UTF-8 72바이트 허용·73바이트 거부.
+- **I13 일부:** `X-Forwarded-For`·`Forwarded` 등 외부 전달 헤더를 바꿔도 IP 키가 변하지 않아 제한 우회 불가(앱은 Nginx가 덮어쓴 `x-real-ip`만 사용, Nginx 덮어쓰기 자체는 M03에서 확인), SQL injection 문자열 아이디로 인증 우회 불가, 로그에 비밀번호·세션 미포함.
+- 가짜 구현 금지(특정 아이디만 성공시키는 분기 금지), 각 테스트 상단 시나리오 ID·예상 결과 주석.
