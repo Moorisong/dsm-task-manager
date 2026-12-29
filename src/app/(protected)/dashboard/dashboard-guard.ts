@@ -31,4 +31,3 @@ export function isDashboardResponse(value: unknown): value is DashboardResponse 
     return typeof item.assigneeId === 'string' && typeof item.assigneeName === 'string' && isDashboardTotals(item);
   });
 }
-

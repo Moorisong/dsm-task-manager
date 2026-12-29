@@ -135,4 +135,3 @@ export function useTaskDialogs({ isAdmin, onTaskMissing }: UseTaskDialogsOptions
     handleCloseDelete,
   };
 }
-

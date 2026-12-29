@@ -51,7 +51,12 @@ function parseDiscordContent(body: BodyInit | null | undefined): string {
     throw new Error('Discord 요청 본문에 embeds 배열이 없습니다.');
   }
   const first: unknown = parsed.embeds[0];
-  if (typeof first !== 'object' || first === null || !('description' in first) || typeof first.description !== 'string') {
+  if (
+    typeof first !== 'object' ||
+    first === null ||
+    !('description' in first) ||
+    typeof first.description !== 'string'
+  ) {
     throw new Error('Discord Embed에 description 문자열이 없습니다.');
   }
 

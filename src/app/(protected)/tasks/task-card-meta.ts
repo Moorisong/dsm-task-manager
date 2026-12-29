@@ -70,4 +70,3 @@ export function getDueDateMeta(dueDate: string, status: TaskDetail['status']): D
   }
   return DEFAULT_DUE_DATE_META;
 }
-
