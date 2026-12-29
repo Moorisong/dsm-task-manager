@@ -1,10 +1,11 @@
 /**
  * 시나리오 ID: E04 (불확실성·재조회 실패 방어)
- * 검증 내용: 상태 변경 응답 유실 후 재조회 실패 시 경고·비활성 유지 및 재조회 성공 후 복구,
+ * 검증 내용: 카드 A 상태 변경 응답 유실 시 카드 A만 비활성·재조회 요구(타 카드 활성 유지),
+ *           재조회 실패 시 경고·비활성 유지 및 재조회 성공 후 복구,
  *           수정 409 후 최신 조회 실패 시 저장 비활성 유지(입력 보존) 및 최신 확인 후 저장 성공.
  * 예상 결과: 서버 최신 상태 확인 전 무단 변경·덮어쓰기가 차단되고 재조회 성공 후에만 복구된다.
  */
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import {
   apiGetTasks,
@@ -23,6 +24,12 @@ const UNCONFIRMED_STATUS = '상태 확인을 위해 최신 내용을 다시 조�
 const REFRESH_BUTTON = '최신 내용 다시 조회';
 const APPLY_LATEST_BUTTON = '최신 버전 기준으로 다시 제출 준비';
 const INTERNAL_ERR = { code: 'INTERNAL_ERROR', message: '서버 오류' };
+
+function getTaskCard(page: Page, title: string): Locator {
+  return page.locator('article').filter({
+    has: page.getByRole('heading', { name: title, exact: true }),
+  });
+}
 
 async function routeGetFailOnce(page: Page, taskId: string, message: string): Promise<() => number> {
   let attempt = 0;
@@ -81,32 +88,36 @@ test.describe('E04 불확실성·재조회 실패 방어', () => {
     await disconnectE2eDatabase();
   });
 
-  test('상태 변경 응답 유실 후 재조회 실패 시 경고·비활성 유지, 재조회 성공 후 버튼 복구', async ({ page }) => {
+  test('카드 A 상태 변경 응답 유실 후 해당 카드만 비활성·재조회 실패 경고 및 복구', async ({ page }) => {
     const target = fixtures.tasks.pendingForB;
+    const other = fixtures.tasks.pendingForC;
     await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
 
-    const table = page.getByRole('table');
-    await table.getByRole('button', { name: target.title, exact: true }).click();
-    const panel = table.getByRole('region', { name: `${target.title} 상세 정보` });
-    const startButton = panel.getByRole('button', { name: '진행 시작' });
-    await expect(startButton).toBeEnabled();
+    const cardA = getTaskCard(page, target.title);
+    const cardB = getTaskCard(page, other.title);
+    const startButtonA = cardA.getByRole('button', { name: '진행 시작' });
+    const startButtonB = cardB.getByRole('button', { name: '진행 시작' });
+    await expect(startButtonA).toBeEnabled();
+    await expect(startButtonB).toBeEnabled();
 
     await page.route(`**/api/tasks/${target.id}/status`, (route) => route.abort('failed'));
     const getAttempts = await routeGetFailOnce(page, target.id, '재조회 오류');
 
-    await startButton.click();
-    await expect(startButton).toBeDisabled();
-    await expect(panel.getByText(UNCONFIRMED_STATUS)).toBeVisible();
+    await startButtonA.click();
+    await expect(startButtonA).toBeDisabled();
+    await expect(cardA.getByText(UNCONFIRMED_STATUS)).toBeVisible();
+    // 다른 카드의 상태 변경 버튼은 정상 활성 유지
+    await expect(startButtonB).toBeEnabled();
 
-    await panel.getByRole('button', { name: REFRESH_BUTTON }).first().click();
-    await expect(panel.getByText(STALE_WARNING)).toBeVisible();
-    await expect(panel).toContainText(target.title);
-    await expect(panel).toContainText(target.memo ?? '');
-    await expect(startButton).toBeDisabled();
+    await cardA.getByRole('button', { name: REFRESH_BUTTON }).first().click();
+    await expect(cardA.getByText(STALE_WARNING)).toBeVisible();
+    await expect(cardA).toContainText(target.memo ?? '');
+    await expect(startButtonA).toBeDisabled();
+    await expect(startButtonB).toBeEnabled();
 
-    await panel.getByRole('button', { name: REFRESH_BUTTON }).first().click();
-    await expect(panel.getByText(STALE_WARNING)).toBeHidden();
-    await expect(startButton).toBeEnabled();
+    await cardA.getByRole('button', { name: REFRESH_BUTTON }).first().click();
+    await expect(cardA.getByText(STALE_WARNING)).toBeHidden();
+    await expect(startButtonA).toBeEnabled();
     expect(getAttempts()).toBe(2);
   });
 
@@ -117,8 +128,8 @@ test.describe('E04 불확실성·재조회 실패 방어', () => {
     const otherTitle = '선행 변경 제목';
 
     await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-    const table = page.getByRole('table');
-    await table.getByRole('button', { name: `${target.title} 수정` }).click();
+    const card = getTaskCard(page, target.title);
+    await card.getByRole('button', { name: `${target.title} 수정` }).click();
 
     const editDialog = page.getByRole('dialog', { name: '업무 수정' });
     await expect(editDialog).toBeVisible();
@@ -144,7 +155,7 @@ test.describe('E04 불확실성·재조회 실패 방어', () => {
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await expect(page.getByText('업무가 수정되었습니다.')).toBeVisible();
-    await expect(table.getByRole('row').filter({ hasText: myTitle })).toBeVisible();
+    await expect(getTaskCard(page, myTitle)).toBeVisible();
 
     expect(getAttempts()).toBe(2);
     const updated = (await apiGetTasks(page)).find((task) => task.id === target.id);

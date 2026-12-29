@@ -15,6 +15,7 @@ import {
   updateTaskSchema,
   uuidSchema,
 } from '@/shared/task/task.schemas';
+import { getTodayKstDateOnly, isDueDateAllowedForCreate, isDueDateAllowedForUpdate } from '@/shared/time/date-only';
 
 const VALID_UUID_A = '11111111-1111-4111-8111-111111111111';
 const VALID_UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -72,18 +73,31 @@ describe('U01: 입력 경계 및 스키마 검증', () => {
   });
 
   // 시나리오: U01-due-date
-  // 검증 내용: 잘못된 날짜(2027-02-29, 2027-13-01, 2027-1-1 등) 거부, 윤년(2028-02-29)·과거 날짜 허용
-  // 예상 결과: 잘못된 형식/비실존 날짜 실패, 2028-02-29 및 과거 날짜 성공
-  it('U01: 날짜(dueDate) 형식·윤년·과거 날짜 경계를 검증한다', () => {
+  // 검증 내용: 날짜 형식·윤년 검증 + KST 오늘 자정 경계 및 등록·수정 과거 날짜 정책 검증
+  // 예상 결과: 잘못된 날짜·등록 과거·수정 과거 변경 실패, 윤년·오늘·미래·만료 기존 날짜 유지 성공
+  it('U01: 날짜(dueDate) 형식·윤년 및 KST 기준 등록·수정 마감일 정책을 검증한다', () => {
     expect(dueDateSchema.safeParse('2027-02-29').success).toBe(false);
     expect(dueDateSchema.safeParse('2027-13-01').success).toBe(false);
     expect(dueDateSchema.safeParse('2027-1-1').success).toBe(false);
     expect(dueDateSchema.safeParse('2027-00-10').success).toBe(false);
     expect(dueDateSchema.safeParse('2027-04-31').success).toBe(false);
     expect(dueDateSchema.safeParse('2027/05/01').success).toBe(false);
-
     expect(dueDateSchema.safeParse('2028-02-29').success).toBe(true);
-    expect(dueDateSchema.safeParse('2020-01-01').success).toBe(true);
+
+    expect(getTodayKstDateOnly(new Date('2026-12-28T14:59:59.000Z'))).toBe('2026-12-28');
+    expect(getTodayKstDateOnly(new Date('2026-12-28T15:00:00.000Z'))).toBe('2026-12-29');
+
+    const todayKst = '2026-12-29';
+    expect(isDueDateAllowedForCreate('2026-12-28', todayKst)).toBe(false);
+    expect(isDueDateAllowedForCreate('2026-12-29', todayKst)).toBe(true);
+    expect(isDueDateAllowedForCreate('2026-12-30', todayKst)).toBe(true);
+    expect(isDueDateAllowedForCreate('2028-02-29', todayKst)).toBe(true);
+
+    expect(isDueDateAllowedForUpdate('2026-12-28', '2026-12-31', todayKst)).toBe(false);
+    expect(isDueDateAllowedForUpdate('2026-12-20', '2026-12-25', todayKst)).toBe(false);
+    expect(isDueDateAllowedForUpdate('2026-12-25', '2026-12-25', todayKst)).toBe(true);
+    expect(isDueDateAllowedForUpdate('2026-12-29', '2026-12-25', todayKst)).toBe(true);
+    expect(isDueDateAllowedForUpdate('2027-01-10', '2026-12-25', todayKst)).toBe(true);
   });
 
   // 시나리오: U01-strict-unknown-fields

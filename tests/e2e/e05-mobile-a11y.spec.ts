@@ -1,11 +1,14 @@
 /**
- * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·단일 상세 요청·키보드 접근성)
- * 검증 내용: 모바일 뷰포트(390×844) 카드형 목록 표시·PC 테이블 숨김·가로 스크롤 없음·
- *           카드 펼침 시 GET /api/tasks/:id 단일 호출·접힘, PC(1280×800) 키보드 Enter 펼침/Space 접힘.
- * 예상 결과: 반응형 레이아웃이 깨지지 않고, 상세 요청 중복이 없으며, 키보드만으로 펼침/접힘이 동작한다.
+ * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·메모 스크롤 정책)
+ * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단),
+ *           짧은·긴·빈 메모 카드 표시 정책(빈 메모 영역 생략, 긴 메모 내부 스크롤 가능),
+ *           모바일(390×844) 및 PC(1280×800) 뷰포트에서 가로 스크롤 없음.
+ * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 메모 스크롤 정책이 정확히 동작한다.
  */
 import { expect, test, type Request } from '@playwright/test';
+import { TaskStatus } from '@prisma/client';
 
+import { createTaskFixture } from '../support/db';
 import {
   disconnectE2eDatabase,
   E2E_PASSWORD,
@@ -15,13 +18,9 @@ import {
   type E2eFixtures,
 } from './helpers';
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
+const LONG_MEMO = Array.from({ length: 12 }, (_, index) => `${index + 1}번째 줄 상세 메모 내용입니다.`).join('\n');
 
-test.describe('E05 모바일 카드·단일 요청·키보드 접근성', () => {
+test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
   let fixtures: E2eFixtures;
 
   test.beforeEach(async () => {
@@ -32,78 +31,80 @@ test.describe('E05 모바일 카드·단일 요청·키보드 접근성', () => 
     await disconnectE2eDatabase();
   });
 
-  test('모바일(390×844) 카드 목록 표시, 가로 스크롤 없음, 펼침 시 GET 상세 1회 호출', async ({ page }) => {
-    const targetTask = fixtures.tasks.pendingForB;
-    await page.setViewportSize({ width: 390, height: 844 });
-    await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-
-    await expect(page.locator('table')).toBeHidden();
-    const card = page.locator('article').filter({
-      has: page.getByRole('button', { name: targetTask.title, exact: true }),
+  test('목록 진입 시 GET /api/tasks/:id 0회(N+1 차단), 짧은/긴/빈 메모 표시, PC·모바일 가로 스크롤 없음', async ({
+    page,
+  }) => {
+    await createTaskFixture({
+      assigneeId: fixtures.userB.id,
+      title: '긴 메모 업무',
+      dueDate: '2026-12-30',
+      memo: `${LONG_MEMO}\nhttps://example.com/${'a'.repeat(80)}`,
+      status: TaskStatus.PENDING,
     });
-    await expect(card).toBeVisible();
+    await createTaskFixture({
+      assigneeId: fixtures.userB.id,
+      title: '빈 메모 업무',
+      dueDate: '2026-12-30',
+      memo: null,
+      status: TaskStatus.PENDING,
+    });
 
-    const noHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    );
-    expect(noHorizontalOverflow).toBe(true);
-
-    let detailRequestCount = 0;
+    const detailRequests: string[] = [];
     const onRequest = (request: Request) => {
-      if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/tasks/${targetTask.id}`) {
-        detailRequestCount += 1;
+      const { pathname } = new URL(request.url());
+      if (request.method() === 'GET' && /^\/api\/tasks\/[^/]+$/.test(pathname)) {
+        detailRequests.push(pathname);
       }
     };
     page.on('request', onRequest);
 
     try {
-      const toggleButton = card.getByRole('button', { name: targetTask.title, exact: true });
-      await toggleButton.click();
-      await expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
 
-      const panel = card.getByRole('region', { name: `${targetTask.title} 상세 정보` });
-      await expect(panel).toBeVisible();
-      await expect(panel).toContainText('미진행');
-      await expect(panel).toContainText(targetTask.memo ?? '');
+      const shortCard = page.locator('article').filter({
+        has: page.getByRole('heading', { name: fixtures.tasks.pendingForB.title, exact: true }),
+      });
+      const longCard = page.locator('article').filter({
+        has: page.getByRole('heading', { name: '긴 메모 업무', exact: true }),
+      });
+      const emptyCard = page.locator('article').filter({
+        has: page.getByRole('heading', { name: '빈 메모 업무', exact: true }),
+      });
 
-      const noOverflowExpanded = await page.evaluate(
+      await expect(shortCard).toBeVisible();
+      await expect(longCard).toBeVisible();
+      await expect(emptyCard).toBeVisible();
+
+      // N+1 차단 검증
+      expect(detailRequests).toHaveLength(0);
+
+      // 빈 메모 영역 생략 및 긴 메모 내부 스크롤 가능 확인
+      await expect(shortCard.getByTestId('task-memo-box')).toBeVisible();
+      await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
+      await expect(emptyCard.getByTestId('task-memo-box')).toHaveCount(0);
+
+      const longMemoScrollablePc = await longCard.getByTestId('task-memo-box').evaluate((el) => {
+        return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1;
+      });
+      expect(longMemoScrollablePc).toBe(true);
+
+      const pcNoOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
       );
-      expect(noOverflowExpanded).toBe(true);
+      expect(pcNoOverflow).toBe(true);
 
-      await delay(150);
-      expect(detailRequestCount).toBe(1);
+      // 모바일(390×844) 뷰포트 검증
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(longCard).toBeVisible();
 
-      await toggleButton.click();
-      await expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-      await expect(panel).toBeHidden();
+      const mobileNoOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      );
+      expect(mobileNoOverflow).toBe(true);
+      expect(detailRequests).toHaveLength(0);
     } finally {
       page.off('request', onRequest);
     }
-  });
-
-  test('PC(1280×800) 키보드 포커스 후 Enter로 펼침, Space로 접힘', async ({ page }) => {
-    const targetTask = fixtures.tasks.pendingForB;
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-
-    const table = page.getByRole('table');
-    await expect(table).toBeVisible();
-
-    const toggleButton = table.getByRole('button', { name: targetTask.title, exact: true });
-    await toggleButton.focus();
-    await expect(toggleButton).toBeFocused();
-    await expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-
-    await page.keyboard.press('Enter');
-    await expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
-
-    const panel = table.getByRole('region', { name: `${targetTask.title} 상세 정보` });
-    await expect(panel).toBeVisible();
-    await expect(panel).toContainText(targetTask.memo ?? '');
-
-    await page.keyboard.press('Space');
-    await expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel).toBeHidden();
   });
 });

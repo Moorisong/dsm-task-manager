@@ -19,7 +19,6 @@ import {
 import { buildRequest, createAuthCookie, createRouteContext, nextTestIp } from '../support/http';
 
 const TEST_PASSWORD = 'TestPassword123!';
-const EXPECTED_SUMMARY_KEYS = ['assigneeId', 'assigneeName', 'dueDate', 'id', 'status', 'title', 'version'];
 const EXPECTED_DETAIL_KEYS = [
   'assigneeId',
   'assigneeName',
@@ -149,19 +148,19 @@ describe('I04: 업무 목록 및 상세 조회', () => {
   });
 
   // 시나리오: I04-dto-contract-exact-keys
-  // 검증 내용: TaskSummary 및 TaskDetail 응답이 정확한 키만 포함하고 민감/내부 필드를 제외하는지 검증
+  // 검증 내용: 목록 및 상세 조회의 TaskDetail 응답이 정확한 키만 포함하고 민감/내부 필드를 제외하는지 검증
   // 예상 결과: 허용된 키 목록과 정확히 일치하며 requestId/deletedAt/passwordHash 미포함
-  it('I04: TaskSummary와 TaskDetail DTO는 정확한 키만 포함하고 민감 필드를 제외한다', async () => {
+  it('I04: 목록 및 상세 TaskDetail DTO는 정확한 키만 포함하고 민감 필드를 제외한다', async () => {
     const listRes = await listTasks(buildRequest('/api/tasks', { cookie: userCookie }));
     expect(listRes.status).toBe(200);
     const listBody = (await listRes.json()) as { tasks: Record<string, unknown>[] };
-    const firstSummary = listBody.tasks[0];
-    expect(firstSummary).toBeDefined();
-    if (firstSummary) {
-      expect(Object.keys(firstSummary).sort()).toEqual(EXPECTED_SUMMARY_KEYS);
-      expect(firstSummary).not.toHaveProperty('requestId');
-      expect(firstSummary).not.toHaveProperty('deletedAt');
-      expect(firstSummary).not.toHaveProperty('passwordHash');
+    const firstTask = listBody.tasks[0];
+    expect(firstTask).toBeDefined();
+    if (firstTask) {
+      expect(Object.keys(firstTask).sort()).toEqual(EXPECTED_DETAIL_KEYS);
+      expect(firstTask).not.toHaveProperty('requestId');
+      expect(firstTask).not.toHaveProperty('deletedAt');
+      expect(firstTask).not.toHaveProperty('passwordHash');
     }
 
     const detailRes = await getTask(

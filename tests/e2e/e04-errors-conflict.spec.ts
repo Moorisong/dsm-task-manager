@@ -181,8 +181,10 @@ test.describe('E04 오류·충돌·입력 보존', () => {
     const otherMemo = '선행 수정 메모';
 
     await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-    const table = page.getByRole('table');
-    await table.getByRole('button', { name: `${target.title} 수정` }).click();
+    const card = page.locator('article').filter({
+      has: page.getByRole('heading', { name: target.title, exact: true }),
+    });
+    await card.getByRole('button', { name: `${target.title} 수정` }).click();
 
     const editDialog = page.getByRole('dialog', { name: '업무 수정' });
     await expect(editDialog).toBeVisible();
@@ -207,10 +209,59 @@ test.describe('E04 오류·충돌·입력 보존', () => {
 
     await editDialog.getByRole('button', { name: '저장' }).click();
     await expect(page.getByText('업무가 수정되었습니다.')).toBeVisible();
-    await expect(table.getByRole('row').filter({ hasText: myTitle })).toBeVisible();
+    await expect(
+      page.locator('article').filter({ has: page.getByRole('heading', { name: myTitle, exact: true }) }),
+    ).toBeVisible();
 
     const updated = (await apiGetTasks(page)).find((task) => task.id === target.id);
     expect(updated?.title).toBe(myTitle);
     expect(updated?.version).toBe(2);
+  });
+
+  test('신규 등록 시 마감일 min 제한 및 과거 날짜 직접 입력 시 오류·입력값 보존', async ({ page }) => {
+    await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
+    await page.getByRole('button', { name: '+ 업무 등록' }).click();
+
+    const dialog = page.getByRole('dialog', { name: '업무 등록' });
+    const dueDateInput = dialog.getByLabel('마감일 *');
+    await expect(dueDateInput).toHaveAttribute('min', /^\d{4}-\d{2}-\d{2}$/);
+
+    await dialog.getByLabel('업무명 *').fill('과거 마감일 등록 시도');
+    await dialog.getByLabel('담당자 *').selectOption(fixtures.userB.id);
+    await dueDateInput.fill('2020-01-01');
+    await dialog.getByLabel('메모').fill('보존 메모');
+    await dialog.getByRole('button', { name: '등록' }).click();
+
+    await expect(dialog.getByText('마감일은 오늘 이후 날짜만 선택할 수 있습니다.')).toBeVisible();
+    await expect(dialog.getByLabel('업무명 *')).toHaveValue('과거 마감일 등록 시도');
+    await expect(dueDateInput).toHaveValue('2020-01-01');
+    await expect(dialog.getByLabel('메모')).toHaveValue('보존 메모');
+  });
+
+  test('만료 업무 수정 시 다른 과거 날짜 변경 거부 및 기존 날짜 유지 수정 허용', async ({ page }) => {
+    const overdueTask = fixtures.tasks.pendingForB;
+    await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
+    const overdueCard = page.locator('article').filter({
+      has: page.getByRole('heading', { name: overdueTask.title, exact: true }),
+    });
+    await overdueCard.getByRole('button', { name: `${overdueTask.title} 수정` }).click();
+
+    const editDialog = page.getByRole('dialog', { name: '업무 수정' });
+    const dueDateInput = editDialog.getByLabel('마감일 *');
+    await expect(dueDateInput).not.toHaveAttribute('min', /.+/);
+
+    await dueDateInput.fill('2026-12-20');
+    await editDialog.getByRole('button', { name: '저장' }).click();
+    await expect(editDialog.getByText('마감일은 오늘 이후 날짜만 선택할 수 있습니다.')).toBeVisible();
+    await expect(dueDateInput).toHaveValue('2026-12-20');
+
+    const existingDueDate = overdueTask.dueDate.toISOString().slice(0, 10);
+    await editDialog.getByLabel('업무명 *').fill('만료 유지 수정 제목');
+    await dueDateInput.fill(existingDueDate);
+    await editDialog.getByRole('button', { name: '저장' }).click();
+    await expect(page.getByText('업무가 수정되었습니다.')).toBeVisible();
+    await expect(
+      page.locator('article').filter({ has: page.getByRole('heading', { name: '만료 유지 수정 제목', exact: true }) }),
+    ).toContainText(existingDueDate);
   });
 });

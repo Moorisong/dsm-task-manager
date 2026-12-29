@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { POST as createTask } from '@/app/api/tasks/route';
+import { clock } from '@/server/tasks/clock';
 import { ERROR_CODE } from '@/shared/api/error-codes';
+import { PAST_DUE_DATE_MESSAGE } from '@/shared/task/task.schemas';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
 import {
@@ -23,13 +25,17 @@ describe('I03: 업무 등록', () => {
   let fixtures: StandardFixtures;
   let adminCookie: string;
 
+  const originalClockNow = clock.now;
+
   beforeEach(async () => {
+    clock.now = originalClockNow;
     await resetDatabase();
     fixtures = await createStandardFixtures();
     adminCookie = await createAuthCookie(fixtures.adminA.username, TEST_PASSWORD, nextTestIp());
   });
 
   afterAll(async () => {
+    clock.now = originalClockNow;
     await disconnectTestDatabase();
   });
 
@@ -165,5 +171,50 @@ describe('I03: 업무 등록', () => {
 
     const finalCount = await db.task.count();
     expect(finalCount).toBe(initialCount);
+  });
+
+  // 시나리오: I03-due-date-kst-policy
+  // 검증 내용: KST 자정 경계(2026-12-28T15:00:00Z = 2026-12-29 00:00 KST)에서 과거 날짜 거부, 오늘·미래 허용
+  // 예상 결과: 어제(2026-12-28) 400 VALIDATION_ERROR(fieldErrors.dueDate) 및 DB 무변경, 오늘·미래 201 저장
+  it('I03: 신규 등록 시 KST 기준 과거 날짜는 400으로 거부하고 오늘·미래 날짜는 201로 저장한다', async () => {
+    clock.now = (): Date => new Date('2026-12-28T15:00:00.000Z');
+    const db = getTestPrisma();
+    const initialCount = await db.task.count();
+
+    const pastRes = await createTask(
+      buildRequest('/api/tasks', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {
+          title: '과거 마감일 업무',
+          assigneeId: fixtures.userB.id,
+          dueDate: '2026-12-28',
+          requestId: randomUUID(),
+        },
+      }),
+    );
+    expect(pastRes.status).toBe(400);
+    expect(await pastRes.json()).toMatchObject({
+      code: ERROR_CODE.VALIDATION_ERROR,
+      fieldErrors: { dueDate: [PAST_DUE_DATE_MESSAGE] },
+    });
+    expect(await db.task.count()).toBe(initialCount);
+
+    for (const allowedDate of ['2026-12-29', '2026-12-30']) {
+      const okRes = await createTask(
+        buildRequest('/api/tasks', {
+          method: 'POST',
+          cookie: adminCookie,
+          body: {
+            title: `허용 마감일 ${allowedDate}`,
+            assigneeId: fixtures.userB.id,
+            dueDate: allowedDate,
+            requestId: randomUUID(),
+          },
+        }),
+      );
+      expect(okRes.status).toBe(201);
+    }
+    expect(await db.task.count()).toBe(initialCount + 2);
   });
 });

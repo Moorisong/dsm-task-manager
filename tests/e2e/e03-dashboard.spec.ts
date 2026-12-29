@@ -74,8 +74,8 @@ test.describe('E03 대시보드 집계 및 연동', () => {
     await rowB.getByRole('link', { name: E2E_DISPLAY_NAMES.USER_B }).click();
     await page.waitForURL(new RegExp(`/tasks\\?assigneeId=${fixtures.userB.id}`));
     await expect(page.getByLabel('담당자')).toHaveValue(fixtures.userB.id);
-    await expect(page.getByRole('button', { name: 'B 미진행', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'C 미진행', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'B 미진행', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'C 미진행', exact: true })).toHaveCount(0);
 
     // 6. 전체 보기 전환 → B 미진행을 D로 재배정, C 완료 삭제
     await page.getByLabel('담당자').selectOption('');
