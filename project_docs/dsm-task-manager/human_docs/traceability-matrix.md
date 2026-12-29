@@ -19,8 +19,7 @@ project_docs/dsm-task-manager/
 │   ├── backend/dsm-task-manager-api.md          # HTTP API·DTO·오류 코드·보안·쓰기 세부 규격
 │   ├── database/dsm-task-manager-database.md    # 논리·물리 스키마·불변 조건·seed·DB 분리
 │   ├── infra/dsm-task-manager-infra.md          # 홈서버·배포·운영·백업·장애·인수인계·포트
-│   ├── testing/dsm-task-manager-test-strategy.md # 테스트 전략·28개 시나리오 요약·완료 판정
-│   └── submission/                              # 제출물(user-guide.md, ai-usage-memo.md)
+│   └── testing/dsm-task-manager-test-strategy.md # 테스트 전략·28개 시나리오 요약·완료 판정
 └── ai_docs/                                     # 개발용 AI 서브 에이전트 컨텍스트 가이드
     ├── frontend/
     │   ├── web-common-agent.md      # 레이아웃·공통 헤더·Axios·오류 변환·포맷 유틸·디자인 토큰

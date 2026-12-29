@@ -47,8 +47,6 @@
 
 ## 프로젝트 문서
 
-- [사용 설명서](./project_docs/dsm-task-manager/human_docs/submission/user-guide.md)
-- [AI 활용 메모](./project_docs/dsm-task-manager/human_docs/submission/ai-usage-memo.md)
 - [프로젝트 설계 및 개발 문서](./project_docs/dsm-task-manager/README.md)
 - [테스트 명세](./project_docs/dsm-task-manager/ai_docs/testing/test-spec.md)
 - [요구사항 추적성 매트릭스](./project_docs/dsm-task-manager/human_docs/traceability-matrix.md)
