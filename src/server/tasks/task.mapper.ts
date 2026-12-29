@@ -30,5 +30,6 @@ export function toTaskDetail(row: SelectedTaskRow): TaskDetail {
     startedAt: row.startedAt ? row.startedAt.toISOString() : null,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     elapsedSeconds,
+    createdAt: row.createdAt.toISOString(),
   };
 }

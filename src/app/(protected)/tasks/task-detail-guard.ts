@@ -28,7 +28,8 @@ export function isTaskDetail(value: unknown): value is TaskDetail {
     (value.memo === null || typeof value.memo === 'string') &&
     (value.startedAt === null || typeof value.startedAt === 'string') &&
     (value.completedAt === null || typeof value.completedAt === 'string') &&
-    (value.elapsedSeconds === null || typeof value.elapsedSeconds === 'number')
+    (value.elapsedSeconds === null || typeof value.elapsedSeconds === 'number') &&
+    typeof value.createdAt === 'string'
   );
 }
 

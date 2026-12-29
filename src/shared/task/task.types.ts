@@ -15,6 +15,7 @@ export interface TaskDetail extends TaskSummary {
   startedAt: string | null;
   completedAt: string | null;
   elapsedSeconds: number | null;
+  createdAt: string;
 }
 
 export type NotificationResult = 'sent' | 'failed' | null;

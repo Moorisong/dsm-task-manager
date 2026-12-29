@@ -11,6 +11,7 @@ export const TASK_SELECT = {
   status: true,
   startedAt: true,
   completedAt: true,
+  createdAt: true,
   version: true,
   assignee: {
     select: {

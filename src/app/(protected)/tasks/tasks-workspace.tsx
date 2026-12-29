@@ -95,7 +95,7 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const filteredTasks = useMemo(() => {
     const filtered = statusFilter === 'ALL' ? tasks : tasks.filter((task) => task.status === statusFilter);
-    return sortTasks(filtered, statusFilter);
+    return sortTasks(filtered);
   }, [statusFilter, tasks]);
 
   const refreshTasksWithWarning = useCallback(
@@ -239,6 +239,7 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">{PAGE_TITLE}</h1>
           <TaskFilter
             users={users}
+            currentUserId={currentUser.id}
             selectedAssigneeId={assigneeId}
             isUsersLoading={isUsersLoading}
             usersError={usersError}

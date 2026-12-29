@@ -107,9 +107,9 @@ export function TaskCard({
             <dd className="break-words font-medium text-slate-700 [overflow-wrap:anywhere]">{task.assigneeName}</dd>
           </div>
           <div className="inline-flex min-w-0 items-center gap-1.5">
-            <dt className={cn('inline-flex items-center', dueDateMeta.iconClass)}>
+            <dt className={cn('inline-flex items-center gap-1 whitespace-nowrap', dueDateMeta.iconClass)}>
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="sr-only">마감일</span>
+              <span className="text-slate-500">마감일</span>
             </dt>
             <dd className={cn('flex flex-wrap items-center gap-x-1 tabular-nums', dueDateMeta.textClass)}>
               <span className="whitespace-nowrap">{task.dueDate}</span>
@@ -222,37 +222,42 @@ export function TaskCard({
         )}
       </div>
 
-      {showFooter && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          {showStatusButton && (
-            <Button type="button" size="sm" disabled={isActionDisabled} onClick={() => onStatusChange(task)}>
-              {actionState.isUpdating ? UPDATING_LABEL : actionLabel}
-            </Button>
-          )}
-          {isAdmin && (
-            <div className="ml-auto flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onEditTask(task)}
-                aria-label={`${task.title} ${EDIT_LABEL}`}
-              >
-                {EDIT_LABEL}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
+        <span className="whitespace-nowrap text-[11px] font-normal tabular-nums text-slate-400">
+          등록일 {formatKstDateTime(task.createdAt).slice(0, 10)}
+        </span>
+        {showFooter && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            {showStatusButton && (
+              <Button type="button" size="sm" disabled={isActionDisabled} onClick={() => onStatusChange(task)}>
+                {actionState.isUpdating ? UPDATING_LABEL : actionLabel}
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => onDeleteTask(task)}
-                aria-label={`${task.title} ${DELETE_LABEL}`}
-              >
-                {DELETE_LABEL}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+            {isAdmin && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEditTask(task)}
+                  aria-label={`${task.title} ${EDIT_LABEL}`}
+                >
+                  {EDIT_LABEL}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => onDeleteTask(task)}
+                  aria-label={`${task.title} ${DELETE_LABEL}`}
+                >
+                  {DELETE_LABEL}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }

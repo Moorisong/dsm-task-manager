@@ -2,7 +2,8 @@
 
 ## 📝 1. 연동 기획 명세 ([dsm-task-manager-ui-ux.md §4](../../human_docs/frontend/dsm-task-manager-ui-ux.md), [dsm-task-manager-frontend-architecture.md §3·§5·§7.3~7.4](../../human_docs/frontend/dsm-task-manager-frontend-architecture.md))
 - 카드 표시 항목(중복 없음): 상단(업무명·상태 배지), 중간(담당자·마감일, 메모, 시간 기록), 하단(상태 변경 버튼·관리자 수정/삭제 버튼). 동일 행 카드 높이와 하단 버튼 위치를 `h-full` + `flex-col justify-between`으로 통일한다.
-- **마감일 색상·문구(KST 기준):** `COMPLETED` 및 미래 마감일은 기존 표시 유지(`text-slate-700`). 미완료 업무(`PENDING`/`IN_PROGRESS`)는 `isPastDueDate(dueDate, todayKst)` 시 빨간색(`text-red-600`) + `'마감 초과'`, `dueDate === todayKst` 시 주황색(`text-orange-600`) + `'오늘 마감'`을 동일 색상 텍스트로 병기한다.
+- **마감일 색상·문구(KST 기준):** 달력 아이콘 옆에 `'마감일'` 텍스트를 표시한다. `COMPLETED` 및 미래 마감일은 기존 표시 유지(`text-slate-700`). 미완료 업무(`PENDING`/`IN_PROGRESS`)는 `isPastDueDate(dueDate, todayKst)` 시 빨간색(`text-red-600`) + `'마감 초과'`, `dueDate === todayKst` 시 주황색(`text-orange-600`) + `'오늘 마감'`을 동일 색상 텍스트로 병기한다.
+- **등록일 표시(KST 기준):** 카드 최하단 좌측에 `등록일 YYYY-MM-DD`(`formatKstDateTime(task.createdAt).slice(0, 10)`)를 `text-[11px] font-normal tabular-nums text-slate-400`으로 항상 노출한다(아이콘·배지·배경 없음).
 - **메모 영역:** 읽기 전용 순수 텍스트 렌더링(XSS 방어). PC `96px`(`md:h-[96px]`) / 모바일 `80px`(`h-[80px]`) 고정 높이, `overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]`, 키보드 `tabIndex={0}` 포커스 스크롤. 빈 메모(`null`/공백만)는 동일한 메모 영역에 연한 회색(`text-slate-400`)으로 `'등록된 메모가 없습니다.'`를 중앙 배치한다.
 - **시간 기록(KST):** `PENDING`=생략, `IN_PROGRESS`=시작 시각, `COMPLETED`=시작·완료 시각 + 확정 경과 시간(`1분 미만` 또는 일·시간·분).
 - **상태 변경:** 관리자 또는 현재 담당자만 다음 상태 버튼 표시(서버 최종 검증). `PATCH /api/tasks/:id/status` (`{status, version}`). 완료는 버튼 없음.

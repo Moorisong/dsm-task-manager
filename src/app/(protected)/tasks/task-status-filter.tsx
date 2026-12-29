@@ -84,7 +84,7 @@ export function TaskStatusFilter({ selectedStatus, counts, onChange }: TaskStatu
             <span>{item.label}</span>
             <span
               className={cn(
-                'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none',
+                'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
                 isSelected ? item.activeCountClass : item.inactiveCountClass,
               )}
             >

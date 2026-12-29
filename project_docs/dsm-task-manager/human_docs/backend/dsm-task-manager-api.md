@@ -21,7 +21,7 @@
 | :-- | :-- |
 | `UserSummary` | `id`, `displayName` |
 | `TaskSummary` | `id`, `title`, `assigneeId`, `assigneeName`, `dueDate`, `status`, `version` |
-| `TaskDetail` | `TaskSummary` + `memo`, `startedAt`, `completedAt`, `elapsedSeconds` |
+| `TaskDetail` | `TaskSummary` + `memo`, `startedAt`, `completedAt`, `elapsedSeconds`, `createdAt` |
 | `DashboardTotals` | `total`, `pending`, `inProgress`, `completed`, `remaining` (정수 건수) |
 | `AssigneeWorkload` | `assigneeId`, `assigneeName` + `DashboardTotals`와 동일 지표 |
 

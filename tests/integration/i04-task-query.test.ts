@@ -23,6 +23,7 @@ const EXPECTED_DETAIL_KEYS = [
   'assigneeId',
   'assigneeName',
   'completedAt',
+  'createdAt',
   'dueDate',
   'elapsedSeconds',
   'id',

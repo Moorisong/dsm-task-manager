@@ -14,6 +14,7 @@ const RETRY_LABEL = '다시 시도';
 
 export interface TaskFilterProps {
   users: UserSummary[];
+  currentUserId: string;
   selectedAssigneeId: string;
   isUsersLoading: boolean;
   usersError: string | null;
@@ -23,6 +24,7 @@ export interface TaskFilterProps {
 
 export function TaskFilter({
   users,
+  currentUserId,
   selectedAssigneeId,
   isUsersLoading,
   usersError,
@@ -52,7 +54,7 @@ export function TaskFilter({
             <option value="">{ALL_OPTION_LABEL}</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
-                {user.displayName}
+                {user.id === currentUserId ? `${user.displayName} (나)` : user.displayName}
               </option>
             ))}
           </Select>
