@@ -17,8 +17,8 @@
 ```text
 src/app/(protected)/tasks/
 ├── task-form-dialog.tsx        # 'use client' TaskFormDialog (제출·오류·requestId·충돌/불확실성 상태 소유)
-├── task-form-helpers.ts        # 폼 값·제출 상태 타입, 초기값 상수, Zod 이슈 매핑(mapZodIssues)
-├── task-form-fields.tsx        # 업무명·담당자·마감일·메모 입력 필드 및 재배정 안내 UI
+├── task-form-helpers.ts        # 폼 값·제출 상태 타입, 초기값 상수, Zod 이슈 매핑, 검증(validateTaskForm)·전송(submitTaskRequest)
+├── task-form-fields.tsx        # 업무명·담당자(공용 Select)·마감일(min/만료 안내)·메모 입력 필드 및 재배정 안내 UI
 └── task-conflict-panel.tsx     # 409 시 최신 서버 내용 vs 현재 입력 비교·"최신 버전 기준으로 다시 제출 준비" 버튼
 ```
 
@@ -29,7 +29,7 @@ src/app/(protected)/tasks/
 3. **담당자 변경 미리보기:** `TaskFormFields`에서 `mode === 'edit' && assigneeId !== initialTask.assigneeId`이면 안내 문구 표시: `"담당자가 변경됩니다: {이전 이름} → {신규 이름}"`.
 4. **제출 흐름 (`handleSubmit`):**
    1) `submittingRef.current || isSubmitting || isCheckingLatest || (mode === 'edit' && (!initialTask || requiresLatestCheck))`이면 return.
-   2) 공유 스키마(`createTaskSchema` / `updateTaskSchema`, `src/shared/task/task.schemas.ts`)로 검증. 실패 시 `fieldErrors` 표시, 입력값 보존.
+   2) `validateTaskForm`으로 공유 스키마(`createTaskSchema` / `updateTaskSchema`) + **KST 오늘 기준 마감일 정책**(`isDueDateAllowedForCreate` / `isDueDateAllowedForUpdate`) 검증. 실패 시 `fieldErrors` 표시, 입력값 보존. (등록·미만료 수정 `min={todayKst}`, 이미 만료된 업무 수정은 기존 날짜 유지 허용 안내 표시)
    3) 요청 전송 (`timeout: WRITE_TIMEOUT_MS`):
       - create: `POST /api/tasks` `{ title, assigneeId, dueDate, memo, requestId: requestIdRef.current }`.
       - edit: `PATCH /api/tasks/${initialTask.id}` `{ title, assigneeId, dueDate, memo, version }`.

@@ -7,7 +7,7 @@
 | Method / URL | 권한 | 입력 | 성공 응답 |
 | :-- | :-- | :-- | :-- |
 | `GET /api/users` | 인증 | 없음 | `200 {users: UserSummary[]}` |
-| `GET /api/tasks` | 인증 | `assigneeId` 선택 (쿼리) | `200 {tasks: TaskSummary[]}` |
+| `GET /api/tasks` | 인증 | `assigneeId` 선택 (쿼리) | `200 {tasks: TaskDetail[]}` |
 | `GET /api/tasks/:id` | 인증 | `id` | `200 {task: TaskDetail}` |
 | `POST /api/tasks` | 관리자 | `title, assigneeId, dueDate, memo, requestId` | `201 {task: TaskDetail}`, 동일 요청 재확인 `200` |
 | `PATCH /api/tasks/:id` | 관리자 | `title, assigneeId, dueDate, memo, version` | `200 {task: TaskDetail}` |
@@ -30,6 +30,7 @@
 - `status`: `PENDING` | `IN_PROGRESS` | `COMPLETED`.
 - `notification`은 완료 요청에만 `sent` 또는 `failed`, 그 외 `null`.
 - 비밀번호 해시·내부 요청 식별자(`requestId`)·삭제 시각(`deletedAt`)은 응답에서 제외한다.
+- `GET /api/tasks`는 카드형 목록에서 메모·시간 정보를 추가 N+1 호출 없이 표시하기 위해 `TaskDetail[]`를 반환한다(단일 SQL `TASK_SELECT` 재사용). `GET /api/tasks/:id`는 수정 모달 진입·충돌 최신값 확인·카드 단건 재조회에 사용한다.
 - 대시보드 `assignees`는 업무 없는 사용자도 0으로 반환한다.
 - 정렬: 업무 목록은 마감일 오름차순 → id 오름차순. 담당자 목록은 `displayName` → `id` 순서. 페이지네이션은 제외한다.
 
@@ -98,7 +99,7 @@
 | :-- | :-- |
 | `title` | trim 후 1~100자 |
 | `assigneeId` | UUID, 존재하는 사용자 (서버에서 DB 확인) |
-| `dueDate` | 실제 유효한 `YYYY-MM-DD`(윤년 포함), 과거 허용 |
+| `dueDate` | 실제 유효한 `YYYY-MM-DD`(윤년 포함), **KST 오늘 기준** 신규·변경 시 과거 금지(기존 만료일 유지 허용) |
 | `memo` | 선택, 최대 2,000자, 빈 값 `null` |
 | `requestId` | UUID |
 | `version` | 0 이상 정수 |

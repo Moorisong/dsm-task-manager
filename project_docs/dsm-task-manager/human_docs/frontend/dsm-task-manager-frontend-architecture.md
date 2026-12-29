@@ -24,8 +24,8 @@
 | :-- | :-- | :-- | :-- |
 | 공통 헤더 | `AppHeader` | 메뉴, 사용자 표시, 로그아웃 | 로그아웃 요청 상태 |
 | 로그인 폼 | `LoginForm` | 인증 입력 및 오류 표시 | 입력값, 제출 상태 |
-| 업무 목록 | `TaskList`, `TaskMobileList`, `TaskFilter` | 목록 조회(`useTaskList`), 담당자 필터, 단일 펼침(`expandedTaskId`), 응답 검증(`task-detail-guard.ts`) | 조회 결과, 필터, 펼침 업무 ID |
-| 상세 펼침 | `useTaskDetail`, `TaskDetailPanel` | PC/모바일 단일 상세 상태 공유·상태 변경(`useTaskDetail`), 순수 표현 렌더링(`TaskDetailPanel`) | 상세 결과, stale/재조회 필요, 변경 요청 상태 |
+| 업무 목록 | `TaskList`, `TaskFilter` | 목록 조회(`useTaskList`, `GET /api/tasks` → `TaskDetail[]`로 N+1 방지), 담당자 필터, 응답 검증(`task-detail-guard.ts`) | 조회 결과(`TaskDetail[]`), 필터 |
+| 업무 카드·상태 | `TaskCard`, `useTaskCardActions` | 콤팩트 카드 표현(고정 높이 메모 스크롤·빈 메모 생략), 카드별 상태 변경·단건 재조회 격리 | 카드 ID별 `isUpdating`, `isReloading`, `isStale`, `needsRefresh`, `loadError`, `actionError` |
 | 등록·수정 폼 | `TaskFormDialog` | 공통 입력 폼·검증·충돌 비교(`task-form-helpers.ts`, `task-form-fields.tsx`, `task-conflict-panel.tsx`) | 입력값, 오류, 저장·최신 확인 필요 상태 |
 | 삭제 팝업 | `DeleteTaskDialog` | 삭제 확인 및 실행 | 삭제 요청 상태 |
 | 대시보드 | `DashboardSummary`, `WorkloadChart`, `WorkloadTable` | 집계 카드, 그래프, 상세 표 | 집계 결과, 조회 상태 |
@@ -42,8 +42,8 @@ flowchart LR
 | 이벤트 | 갱신 대상 |
 | :-- | :-- |
 | 담당자 필터 변경 | 업무 목록만 |
-| 등록·수정·삭제 성공 | 현재 필터의 업무 목록(`silent` 갱신으로 펼침 상태·스크롤 유지), 관련 상세 |
-| 상태 변경 성공 | 해당 상세 및 업무 목록(`silent` 갱신으로 펼침 상태·스크롤 유지) |
+| 등록·수정·삭제 성공 | 현재 필터의 업무 목록(`silent` 갱신으로 스크롤 유지), 해당 카드 상태 정리/반영 |
+| 상태 변경 성공 | 해당 카드 즉시 갱신 및 업무 목록(`silent` 갱신으로 스크롤 유지) |
 | 대시보드 진입·재조회 | 최신 집계 |
 | 요청 실패 | 해당 기능 오류 상태만 |
 
@@ -54,8 +54,8 @@ flowchart LR
 ## 5. 인터랙션 및 예외 방어
 
 - 서버 인증을 기준으로 보호 페이지 접근을 제어하고 역할에 따라 메뉴와 버튼을 표시한다.
-- 상세 펼침·모달별 입력·제출 상태를 분리하고 모달 닫기 후 포커스와 스크롤을 복원한다. 저장 실패 시 입력값을 유지한다.
-- 상태 변경 실패 또는 상세 재조회 실패 시 `isStale`/`needsRefresh` 상태로 표시해 상태 변경 버튼을 비활성화하고 최신 내용 재조회를 유도한다.
+- 모달별 입력·제출 상태를 분리하고 모달 닫기 후 포커스와 스크롤을 복원한다. 저장 실패 시 입력값을 유지한다.
+- 카드별 상태 변경 실패 또는 단건 재조회 실패 시 해당 카드만 `isStale`/`needsRefresh` 상태로 표시해 상태 변경 버튼을 비활성화하고 최신 내용 재조회를 유도한다(타 카드는 정상 조작 가능).
 - 업무 수정 충돌(409)·권한 변경(403)·불확실 오류(500·네트워크·타임아웃) 또는 최신 조회 실패 시 `requiresLatestCheck`로 재저장을 차단하고 최신 상태 확인 후 명시적으로 재제출하게 한다.
 - 요청 중 해당 제출 버튼을 비활성화하며 관련 없는 기능은 차단하지 않는다.
 - 공통 Axios 설정은 인증 만료 및 오류 형식 처리에 한정한다. 변경 요청을 무조건 자동 재시도하지 않는다.
@@ -93,7 +93,7 @@ flowchart LR
 | 로그인 | 아이디·비밀번호 필수, 비밀번호 공백 변경(trim) 금지, UTF-8 기준 72바이트 초과 거부 |
 | 업무명 | trim 후 1~100자 |
 | 담당자 | 사용자 목록에서 한 명 선택, UUID |
-| 마감일 | 실제 유효한 `YYYY-MM-DD`, 과거 날짜 허용 |
+| 마감일 | 실제 유효한 `YYYY-MM-DD`, **KST 오늘 기준** 신규 등록·변경 시 과거 금지(이미 지난 기존 날짜 유지 및 정보 수정·상태 변경 허용) |
 | 메모 | 선택, 최대 2,000자, 빈 값은 `null` |
 
 - 등록 폼은 초기 빈 값, 수정 폼은 상세 응답의 값과 `version`으로 초기화한다.
@@ -103,7 +103,8 @@ flowchart LR
 
 | 화면 동작 | 요청 및 결과 |
 | :-- | :-- |
-| 상세 펼침 | `GET /api/tasks/:id`, 접힘·타 업무 전환 시 이전 요청 취소 |
+| 목록 조회 | `GET /api/tasks` (`TaskDetail[]` 반환, 개별 상세 N+1 호출 금지) |
+| 카드 단건 재조회·수정 진입 | `GET /api/tasks/:id` (오류·충돌 복구 및 수정 모달 최신값 확보) |
 | 등록 | `POST /api/tasks`, 동일 제출 재시도 시 `requestId` 유지 |
 | 수정 | `PATCH /api/tasks/:id`, 현재 `version` 포함 |
 | 삭제 | `DELETE /api/tasks/:id`, 현재 `version` 포함 |

@@ -32,10 +32,11 @@ src/server/tasks/
 2. **createTask:**
    1) 정규화: `title` trim, `memo` 빈 값 → null, `dueDate` → `fromDateOnlyString`.
    2) `findUnique({ where: { requestId } })` 존재 시 → `isSameCreateRequest(existing, input) && version === 0 && deletedAt === null`이면 `{created:false}`(200), 아니면 `CONFLICT`.
-   3) 없으면 `create({ data: { ..., status: 'PENDING' }, select: TASK_SELECT })` → 생성 행을 `toTaskDetail`로 변환해 `{created:true}`(201). 멱등 재확인도 판정에 사용한 동일 조회 행에서 DTO를 구성한다(별도 재조회 금지).
+   3) 신규 등록 직전 **KST 오늘 기준 마감일 검증**(`isDueDateAllowedForCreate(dueDate, getTodayKstDateOnly(clock.now()))`) 실패 시 400 `VALIDATION_ERROR` (`fieldErrors.dueDate`).
+   4) 없으면 `create({ data: { ..., status: 'PENDING' }, select: TASK_SELECT })` → 생성 행을 `toTaskDetail`로 변환해 `{created:true}`(201). 멱등 재확인도 판정에 사용한 동일 조회 행에서 DTO를 구성한다(별도 재조회 금지).
    4) 동시 요청으로 `P2002`(requestId) 발생 시 2)의 판정을 다시 수행(동일 내용이면 200, 아니면 409). 최종적으로 업무는 1개만 존재.
    - `isSameCreateRequest`: `title`, `assigneeId`, `dueDate` 문자열, `memo`(null 정규화) 모두 일치. 수정 후 원래 내용으로 복원되어도 `version > 0`이므로 409.
-3. **updateTask:** 담당자 검증 → `updateMany({ where: { id, version, deletedAt: null }, data: { title, assigneeId, dueDate, memo, version: { increment: 1 } } })`. `count === 0` → `resolveFailedUpdate`. 조건부 갱신과 성공 행의 `TASK_SELECT` 조회 및 `toTaskDetail` 변환을 동일 Prisma 트랜잭션에서 수행한다. 갱신으로 획득한 행 잠금이 커밋까지 유지되므로 후속 수정·삭제에 영향을 받지 않는 DTO를 확보한다. 커밋 성공 후 DTO를 반환하며 커밋 후 `getTaskDetail(id)` 재조회는 금지한다. **status·startedAt·completedAt·deletedAt·requestId는 data에 절대 포함하지 않음.**
+3. **updateTask:** 담당자 검증 → 동일 Prisma 트랜잭션 내에서 현재 행(`dueDate`, `version`, `deletedAt`) 확인 → 404/409 판정 → **KST 오늘 기준 마감일 검증**(`isDueDateAllowedForUpdate`: 기존 날짜 유지 또는 오늘/미래만 허용, 위반 시 400) → `updateMany({ where: { id, version, deletedAt: null }, data: { title, assigneeId, dueDate, memo, version: { increment: 1 } } })`. `count === 0` → `resolveFailedUpdate`. 성공 행 `TASK_SELECT` 조회 및 `toTaskDetail` 변환. **status·startedAt·completedAt·deletedAt·requestId는 data에 절대 포함하지 않음.**
 4. **deleteTask:** `updateMany({ where: { id, version, deletedAt: null }, data: { deletedAt: now(), version: { increment: 1 } } })`. `count === 0` → `resolveFailedUpdate`. 성공 → `noContent()`(204).
 5. **resolveFailedUpdate:** `findUnique({ where: { id }, select: { deletedAt } })` 없음 또는 `deletedAt != null` → `NOT_FOUND`, 그 외 → `CONFLICT`("최신 데이터를 확인해 주세요.").
 6. **route.ts:** `params.id` UUID 검증 → `parseJsonBody(schema)`(strict) → service 호출. 응답 `{ task }`. 로그: 409·500 시 `{requestId, action, taskId, code}`만.

@@ -24,7 +24,7 @@ src/
 │   ├── app-header.tsx                    # AppHeader (로그아웃 요청 상태 소유)
 │   ├── status-badge.tsx                  # StatusBadge (회색/파란색/초록색 + 텍스트 병기)
 │   ├── toast-provider.tsx                # 최소 토스트(또는 shadcn sonner)
-│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, input, label, dialog, select, textarea 등)
+│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, input, label, dialog, select[커스텀 화살표], textarea; 높이 h-10 통일)
 └── lib/
     ├── api/
     │   ├── axios-client.ts               # apiClient (READ_TIMEOUT_MS=10000, WRITE_TIMEOUT_MS=15000)
