@@ -20,7 +20,7 @@ infra/scripts/backup-db.sh    # pg_dump -Fc + 0600 + 7일 보관 정리 (요청 
 
 ### 🛠️ 개발 단계
 1. **배포 절차 (순서 고정):**
-   1) 격리 환경에서 동일 커밋 전체 검증: `npx vitest run` → `npx playwright test` → `npm run typecheck` → `npm run lint` (에러·경고 0) → `npm run build`.
+   1) 격리 환경에서 동일 커밋 전체 검증: [test-spec §2.2](../testing/test-spec.md)의 완료 게이트(단위·통합, 정적 검사, 최신 빌드, E2E 순)를 적용한다. 동일 커밋 검증 근거 및 환경 차이는 해당 규칙에 따라 확인한다.
    2) 홈서버 별도 작업 경로에서 `npm ci`, `npx prisma generate`, 타입 검사·린트·빌드.
    3) **배포 직전 운영 DB 백업** (`pg_dump -Fc`, `chmod 600`, 용량/종료 코드 확인).
    4) 사용자 승인 후 `MIGRATION_DATABASE_URL`로 `npx prisma migrate deploy`.

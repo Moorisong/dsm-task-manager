@@ -22,4 +22,3 @@ export function isTaskDetail(value: unknown): value is TaskDetail {
 export function extractTaskDetail(data: unknown): TaskDetail | null {
   return isRecord(data) && isTaskDetail(data.task) ? data.task : null;
 }
-

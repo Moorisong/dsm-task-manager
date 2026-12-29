@@ -49,11 +49,13 @@
 
 ## 5. 테스트 검증 및 미검증(BLOCKED) 범위
 
+아래 수치는 아코디언 전환 후 기존 실행 기록([test-spec §7](../../ai_docs/testing/test-spec.md))과 동기화한 값이며, 문서 갱신 자체가 재실행을 의미하지 않는다.
+
 | 검증 범위 | 실행 환경 | 결과 | 비고 |
 | :-- | :-- | :--: | :-- |
-| 단위 `U01~U04 (+U05)` | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 24/24 PASS (465ms) |
-| 통합 `I01~I14` | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 11개 파일, 34/34 PASS (6.51s) |
-| E2E `E01~E06` | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.55 | **PASS** | `npm run test:e2e` — 6개 spec, 12/12 PASS (15.9s, `DISCORD_WEBHOOK_URL` 미설정으로 완료 알림 실패 경고 경로 포함 검증) |
+| 단위 `U01~U04 (+U05)` | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 25/25 PASS |
+| 통합 `I01~I14` | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 12개 파일, 37/37 PASS (6.75s) |
+| E2E `E01~E06` | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.66 | **PASS** | `npm run test:e2e` — 8개 spec, 18/18 PASS (21.5s) |
 | 수동 QA `M01~M04` | 홈서버 운영 목표 환경 (Ubuntu 22.04.5 LTS · Node.js 22.22.0 · PostgreSQL 14.25) | **BLOCKED** | 배포 후 수행 필요 (UI/접근성, Discord 실채널 연동, HTTPS/포트 차단/기존 서비스 격리, DB 백업 복원·비밀정보 `0600`·로그 마스킹) |
 
 > **검증 한계:** 자동화 테스트 통과 환경(Node 25 / PostgreSQL 16)은 운영 목표 환경(Node 22 / PostgreSQL 14.25)과 메이저 버전이 다르다. 실제 배포 전 운영 환경에서의 빌드·마이그레이션·수동 QA(`M01~M04`)를 완료해야 최종 운영 검증이 끝난다.

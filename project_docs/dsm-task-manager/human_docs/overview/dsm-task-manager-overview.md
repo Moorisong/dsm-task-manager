@@ -95,14 +95,14 @@ flowchart LR
 | `project_docs/dsm-task-manager/ai_docs/frontend/` | 프론트엔드 구현 명세 |
 | `project_docs/dsm-task-manager/ai_docs/backend/` | 백엔드 및 데이터베이스 구현 명세 |
 | `project_docs/dsm-task-manager/ai_docs/infra/` | 인프라 및 운영 명세 |
-| `project_docs/dsm-task-manager/ai_docs/testing/test-spec.md` | 확정 테스트 전략 및 28개 시나리오 전체 |
+| `project_docs/dsm-task-manager/ai_docs/testing/test-spec.md` | 기존 28개 시나리오, 승인 U05 및 실행·판정 규칙 |
 | `project_docs/dsm-task-manager/human_docs/` | 사람용 개발 및 인수인계 문서 |
 
 - 개발 명세 생성 단계에서 확정 테스트 전략과 U01~U04, I01~I14, E01~E06, M01~M04의 기대 결과를 누락 없이 `test-spec.md`에 반영한다.
 - 프로젝트 진입점(`README.md`, 저장소 루트 `README.md`)에 테스트 명세 경로와 필수 조회 규칙을 연결한다. 중앙 `AGENT.md` 및 공통 컨벤션의 적용을 유지한다.
 - 기능 구현·수정 전 관련 기능 명세와 테스트 명세를 조회하고 기존 테스트를 탐색한다. 승인된 시나리오는 재승인 없이 작성하며 신규 또는 변경 시나리오는 중앙 컨벤션에 따라 승인을 받는다.
 - 기존 테스트를 재사용하고 중복 검증을 피한다. 승인된 기대 결과를 임의 변경하지 않는다.
-- 개별 기능 구현 직후 관련 테스트, 작업 완료 전 전체 자동화 테스트와 린트·회귀 검증·3-Way 동기화, 배포 직전 전체 자동화 테스트 및 해당 환경 수동 QA를 수행한다.
+- 개발 중에는 변경 관련 테스트만 선택하고 통합 작업 완료 전 전체 자동화 검증을 수행한다. 실행 순서, 중복 실행 통제, 배포 전 검증 근거 재사용 및 환경 전용 수동 QA는 [test-spec §2·§6](../../ai_docs/testing/test-spec.md)에 따른다.
 - AI 에이전트가 테스트 명령을 직접 실행하고 실패 원인 분석·수정·재실행을 수행한다. 결과 및 미검증 항목을 완료 보고에 포함한다. 별도의 테스트 프롬프트 없이 개발 작업에 포함한다.
 - 이번 과제에서는 GitHub Actions, Git Hook, 파일 저장 시 자동 실행을 도입하지 않는다.
 
