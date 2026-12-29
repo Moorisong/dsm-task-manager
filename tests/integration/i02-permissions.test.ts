@@ -12,12 +12,7 @@ import { GET as getUsers } from '@/app/api/users/route';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
-import {
-  createStandardFixtures,
-  disconnectTestDatabase,
-  resetDatabase,
-  type StandardFixtures,
-} from '../support/db';
+import { createStandardFixtures, disconnectTestDatabase, resetDatabase, type StandardFixtures } from '../support/db';
 import { buildRequest, createAuthCookie, createRouteContext, nextTestIp } from '../support/http';
 
 const TEST_PASSWORD = 'TestPassword123!';

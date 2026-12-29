@@ -66,8 +66,7 @@ function parseCookiePair(setCookie: string): { name: string; value: string; expi
   const name = first.slice(0, eqIndex).trim();
   const value = first.slice(eqIndex + 1);
   const expired =
-    value.length === 0 ||
-    segments.slice(1).some((attr) => /^max-age=0$/i.test(attr) || /^expires=.*1970/i.test(attr));
+    value.length === 0 || segments.slice(1).some((attr) => /^max-age=0$/i.test(attr) || /^expires=.*1970/i.test(attr));
 
   return { name, value, expired };
 }

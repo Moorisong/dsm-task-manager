@@ -42,11 +42,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
   // 검증 내용: 모든 상태(PENDING/IN_PROGRESS/COMPLETED)에서 관리자 수정 허용, 상태·시각 보존, version +1 검증
   // 예상 결과: 3개 상태 모두 200 반환, status/startedAt/completedAt 불변, version 각각 +1
   it('I05: 모든 상태 업무 수정이 200으로 허용되며 상태·시각이 보존되고 version이 1 증가한다', async () => {
-    const targets = [
-      fixtures.tasks.pendingForB,
-      fixtures.tasks.inProgressForB,
-      fixtures.tasks.completedForB,
-    ];
+    const targets = [fixtures.tasks.pendingForB, fixtures.tasks.inProgressForB, fixtures.tasks.completedForB];
 
     for (const target of targets) {
       const res = await updateTask(
@@ -141,11 +137,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
   // 예상 결과: 삭제 204, DB 행 유지(deletedAt != null), 이후 PATCH/DELETE/상태변경/상세 404, 집계 제외
   it('I06: 모든 상태 업무를 204 논리 삭제하고 원본 보존, 조회/집계 제외, 후속 요청 404를 보장한다', async () => {
     const db = getTestPrisma();
-    const targets = [
-      fixtures.tasks.pendingForB,
-      fixtures.tasks.inProgressForB,
-      fixtures.tasks.completedForB,
-    ];
+    const targets = [fixtures.tasks.pendingForB, fixtures.tasks.inProgressForB, fixtures.tasks.completedForB];
 
     for (const target of targets) {
       const delRes = await deleteTask(

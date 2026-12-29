@@ -215,9 +215,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
     ];
 
     // 1. 조회 중 DB 오류 → 500 INTERNAL_ERROR + 스택/민감정보 미노출
-    vi.spyOn(prisma.task, 'findMany').mockRejectedValueOnce(
-      new Error(`DB down ${leakedMarkers.join(' ')}`),
-    );
+    vi.spyOn(prisma.task, 'findMany').mockRejectedValueOnce(new Error(`DB down ${leakedMarkers.join(' ')}`));
 
     const listRes = await listTasks(buildRequest('/api/tasks', { cookie: adminCookie }));
     expect(listRes.status).toBe(500);

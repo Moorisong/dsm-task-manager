@@ -203,18 +203,30 @@ export async function createStandardFixtures(client?: PrismaClient): Promise<Sta
   ]);
 
   const [pendingForB, inProgressForB, completedForB, pendingForC, inProgressForC, completedForC] = await Promise.all([
-    createTaskFixture({ assigneeId: userB.id, title: 'B 미진행', dueDate: '2026-12-25', status: TaskStatus.PENDING }, db),
+    createTaskFixture(
+      { assigneeId: userB.id, title: 'B 미진행', dueDate: '2026-12-25', status: TaskStatus.PENDING },
+      db,
+    ),
     createTaskFixture(
       { assigneeId: userB.id, title: 'B 진행중', dueDate: '2026-12-26', status: TaskStatus.IN_PROGRESS },
       db,
     ),
-    createTaskFixture({ assigneeId: userB.id, title: 'B 완료', dueDate: '2026-12-27', status: TaskStatus.COMPLETED }, db),
-    createTaskFixture({ assigneeId: userC.id, title: 'C 미진행', dueDate: '2026-12-28', status: TaskStatus.PENDING }, db),
+    createTaskFixture(
+      { assigneeId: userB.id, title: 'B 완료', dueDate: '2026-12-27', status: TaskStatus.COMPLETED },
+      db,
+    ),
+    createTaskFixture(
+      { assigneeId: userC.id, title: 'C 미진행', dueDate: '2026-12-28', status: TaskStatus.PENDING },
+      db,
+    ),
     createTaskFixture(
       { assigneeId: userC.id, title: 'C 진행중', dueDate: '2026-12-29', status: TaskStatus.IN_PROGRESS },
       db,
     ),
-    createTaskFixture({ assigneeId: userC.id, title: 'C 완료', dueDate: '2026-12-30', status: TaskStatus.COMPLETED }, db),
+    createTaskFixture(
+      { assigneeId: userC.id, title: 'C 완료', dueDate: '2026-12-30', status: TaskStatus.COMPLETED },
+      db,
+    ),
   ]);
 
   return {

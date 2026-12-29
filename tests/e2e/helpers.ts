@@ -7,12 +7,7 @@ import { expect, type Page } from '@playwright/test';
 import { TaskStatus, type Task, type User } from '@prisma/client';
 import { config as loadEnv } from 'dotenv';
 
-import {
-  createTaskFixture,
-  createUserFixture,
-  disconnectTestDatabase,
-  resetDatabase,
-} from '../support/db';
+import { createTaskFixture, createUserFixture, disconnectTestDatabase, resetDatabase } from '../support/db';
 
 loadEnv({ path: '.env.test', override: true });
 
