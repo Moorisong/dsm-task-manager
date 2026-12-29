@@ -58,17 +58,13 @@ export function TaskConflictPanel({
   ];
 
   return (
-    <div
-      role="alert"
-      className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
-    >
+    <div role="alert" className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         <div className="space-y-1">
           <p className="font-semibold">다른 사용자가 먼저 수정했습니다 (자동 덮어쓰기 중단).</p>
           <p className="text-xs text-amber-900">
-            서버 최신 내용(버전 v{latest.version})과 내 입력을 비교한 뒤,
-            계속 진행하려면 아래 버튼을 직접 눌러 주세요.
+            서버 최신 내용(버전 v{latest.version})과 내 입력을 비교한 뒤, 계속 진행하려면 아래 버튼을 직접 눌러 주세요.
           </p>
         </div>
       </div>

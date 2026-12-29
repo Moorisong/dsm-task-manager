@@ -11,11 +11,12 @@ import { READ_TIMEOUT_MS, ROUTE_PATHS, TASK_MESSAGES, type UiUserRole } from '@/
 import type { TaskDetail, TaskSummary } from '@/shared/task/task.types';
 
 import { DeleteTaskDialog } from './delete-task-dialog';
-import { TaskDetailDialog } from './task-detail-dialog';
+import { extractTaskDetail } from './task-detail-guard';
 import { TaskFilter } from './task-filter';
 import { TaskFormDialog } from './task-form-dialog';
 import { TaskList } from './task-list';
-import { isRecord, isTaskStatus, useTaskList } from './use-task-list';
+import { useTaskDetail, type TaskDetailViewState } from './use-task-detail';
+import { useTaskList } from './use-task-list';
 
 const ASSIGNEE_QUERY_KEY = 'assigneeId';
 const TASKS_API_PATH = '/api/tasks';
@@ -49,30 +50,6 @@ interface DeleteTaskTarget {
 
 const CLOSED_FORM_STATE: TaskFormState = { open: false, mode: 'create', task: null };
 
-function isTaskDetail(value: unknown): value is TaskDetail {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.assigneeId === 'string' &&
-    typeof value.assigneeName === 'string' &&
-    typeof value.dueDate === 'string' &&
-    isTaskStatus(value.status) &&
-    typeof value.version === 'number' &&
-    (value.memo === null || typeof value.memo === 'string') &&
-    (value.startedAt === null || typeof value.startedAt === 'string') &&
-    (value.completedAt === null || typeof value.completedAt === 'string') &&
-    (value.elapsedSeconds === null || typeof value.elapsedSeconds === 'number')
-  );
-}
-
-function extractTaskDetail(data: unknown): TaskDetail | null {
-  return isRecord(data) && isTaskDetail(data.task) ? data.task : null;
-}
-
 export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -80,11 +57,10 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const assigneeId = searchParams.get(ASSIGNEE_QUERY_KEY) ?? initialAssigneeId ?? '';
   const isAdmin = currentUser.role === 'ADMIN';
-
   const { tasks, users, isLoading, error, isUsersLoading, usersError, refetchTasks, refetchUsers } =
     useTaskList(assigneeId);
 
-  const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [formState, setFormState] = useState<TaskFormState>(CLOSED_FORM_STATE);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTaskTarget | null>(null);
 
@@ -97,11 +73,57 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     [currentUser.id, currentUser.role],
   );
 
+  const refreshTasksWithWarning = useCallback(
+    async (options?: { silent?: boolean }): Promise<void> => {
+      const refreshed = await refetchTasks(options);
+      if (!refreshed) showWarningToast(REFETCH_FAILED_WARNING);
+    },
+    [refetchTasks, showWarningToast],
+  );
+
+  const handleSilentRefresh = useCallback(() => refreshTasksWithWarning({ silent: true }), [refreshTasksWithWarning]);
+
+  const handleTaskMissing = useCallback(
+    async (missingTaskId: string) => {
+      setExpandedTaskId((prev) => (prev === missingTaskId ? null : prev));
+      await refreshTasksWithWarning({ silent: true });
+    },
+    [refreshTasksWithWarning],
+  );
+
+  const {
+    detail,
+    isLoading: isDetailLoading,
+    loadError: detailLoadError,
+    isStale: isDetailStale,
+    needsRefresh: detailNeedsRefresh,
+    actionError: detailActionError,
+    isUpdating: isDetailUpdating,
+    reloadDetail,
+    syncEditedTask,
+    handleStatusChange: changeTaskStatus,
+  } = useTaskDetail({ expandedTaskId, onTaskChanged: handleSilentRefresh, onTaskMissing: handleTaskMissing });
+
+  const detailState = useMemo<TaskDetailViewState>(
+    () => ({
+      detail,
+      isLoading: isDetailLoading,
+      loadError: detailLoadError,
+      isStale: isDetailStale,
+      needsRefresh: detailNeedsRefresh,
+      actionError: detailActionError,
+      isUpdating: isDetailUpdating,
+    }),
+    [detail, isDetailLoading, detailLoadError, isDetailStale, detailNeedsRefresh, detailActionError, isDetailUpdating],
+  );
+
   useEffect(() => {
-    return () => {
-      editAbortRef.current?.abort();
-    };
-  }, []);
+    if (!isLoading && error === null && expandedTaskId !== null) {
+      if (!tasks.some((task) => task.id === expandedTaskId)) setExpandedTaskId(null);
+    }
+  }, [error, expandedTaskId, isLoading, tasks]);
+
+  useEffect(() => () => editAbortRef.current?.abort(), []);
 
   const captureTriggerFocus = useCallback(() => {
     if (typeof document !== 'undefined') {
@@ -112,23 +134,11 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
   const restoreTriggerFocus = useCallback(() => {
     const trigger = lastTriggerRef.current;
     lastTriggerRef.current = null;
-    if (!trigger) {
-      return;
-    }
-
+    if (!trigger) return;
     requestAnimationFrame(() => {
-      if (trigger.isConnected) {
-        trigger.focus();
-      }
+      if (trigger.isConnected) trigger.focus();
     });
   }, []);
-
-  const refreshTasksWithWarning = useCallback(async (): Promise<void> => {
-    const refreshed = await refetchTasks();
-    if (!refreshed) {
-      showWarningToast(REFETCH_FAILED_WARNING);
-    }
-  }, [refetchTasks, showWarningToast]);
 
   const handleFilterChange = useCallback(
     (nextAssigneeId: string) => {
@@ -141,28 +151,19 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
   );
 
   const handleOpenCreate = useCallback(() => {
-    if (!isAdmin) {
-      return;
-    }
+    if (!isAdmin) return;
     editAbortRef.current?.abort();
     captureTriggerFocus();
     setFormState({ open: true, mode: 'create', task: null });
   }, [captureTriggerFocus, isAdmin]);
 
-  const handleSelectTask = useCallback(
-    (taskId: string) => {
-      captureTriggerFocus();
-      setDetailTaskId(taskId);
-    },
-    [captureTriggerFocus],
-  );
+  const handleToggleTask = useCallback((taskId: string) => {
+    setExpandedTaskId((prev) => (prev === taskId ? null : taskId));
+  }, []);
 
   const handleEditTask = useCallback(
     async (task: TaskSummary) => {
-      if (!isAdmin) {
-        return;
-      }
-
+      if (!isAdmin) return;
       captureTriggerFocus();
       editAbortRef.current?.abort();
       const controller = new AbortController();
@@ -175,25 +176,19 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
           timeout: READ_TIMEOUT_MS,
           signal: controller.signal,
         });
-        if (seq !== editRequestSeqRef.current) {
-          return;
-        }
-
-        const detail = extractTaskDetail(response.data);
-        if (!detail) {
+        if (seq !== editRequestSeqRef.current) return;
+        const fetched = extractTaskDetail(response.data);
+        if (!fetched) {
           showErrorToast(EDIT_FETCH_FAILED_MESSAGE);
           return;
         }
-        setFormState({ open: true, mode: 'edit', task: detail });
+        setFormState({ open: true, mode: 'edit', task: fetched });
       } catch (err: unknown) {
-        if (isCanceledError(err) || seq !== editRequestSeqRef.current) {
-          return;
-        }
-
+        if (isCanceledError(err) || seq !== editRequestSeqRef.current) return;
         const parsed = parseApiError(err);
         if (parsed.status === 404) {
           showErrorToast(TASK_MESSAGES.NOT_FOUND);
-          await refetchTasks();
+          await refetchTasks({ silent: true });
           return;
         }
         showErrorToast(parsed.message);
@@ -204,19 +199,20 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const handleDeleteTask = useCallback(
     (task: TaskSummary) => {
-      if (!isAdmin) {
-        return;
-      }
+      if (!isAdmin) return;
       captureTriggerFocus();
       setDeleteTarget({ id: task.id, title: task.title, version: task.version });
     },
     [captureTriggerFocus, isAdmin],
   );
 
-  const handleCloseDetail = useCallback(() => {
-    setDetailTaskId(null);
-    restoreTriggerFocus();
-  }, [restoreTriggerFocus]);
+  const handleTaskSaved = useCallback(
+    async (saved: TaskDetail) => {
+      syncEditedTask(saved);
+      await refreshTasksWithWarning({ silent: true });
+    },
+    [refreshTasksWithWarning, syncEditedTask],
+  );
 
   const handleCloseForm = useCallback(() => {
     setFormState(CLOSED_FORM_STATE);
@@ -228,17 +224,12 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     restoreTriggerFocus();
   }, [restoreTriggerFocus]);
 
-  const handleTaskSaved = useCallback(async () => {
-    await refreshTasksWithWarning();
-  }, [refreshTasksWithWarning]);
-
-  const handleRetryTasks = useCallback(() => {
-    void refetchTasks();
-  }, [refetchTasks]);
-
-  const handleRetryUsers = useCallback(() => {
-    void refetchUsers();
-  }, [refetchUsers]);
+  const handleReloadDetail = useCallback(() => void reloadDetail(), [reloadDetail]);
+  const handleStatusChange = useCallback(() => {
+    if (detail) void changeTaskStatus(detail);
+  }, [changeTaskStatus, detail]);
+  const handleRetryTasks = useCallback(() => void refetchTasks(), [refetchTasks]);
+  const handleRetryUsers = useCallback(() => void refetchUsers(), [refetchUsers]);
 
   return (
     <section className="flex flex-col gap-5">
@@ -254,7 +245,6 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
             onRetryUsers={handleRetryUsers}
           />
         </div>
-
         {isAdmin && (
           <Button type="button" onClick={handleOpenCreate} className="self-start sm:self-end">
             {CREATE_BUTTON_LABEL}
@@ -267,29 +257,28 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         isLoading={isLoading}
         error={error}
         isFiltered={assigneeId.trim().length > 0}
-        userRole={currentUser.role}
+        currentUser={detailCurrentUser}
+        expandedTaskId={expandedTaskId}
+        detailState={detailState}
         onRetry={handleRetryTasks}
-        onSelectTask={handleSelectTask}
-        onEditTask={(task) => {
-          void handleEditTask(task);
-        }}
+        onToggleTask={handleToggleTask}
+        onReloadDetail={handleReloadDetail}
+        onStatusChange={handleStatusChange}
+        onEditTask={(task) => void handleEditTask(task)}
         onDeleteTask={handleDeleteTask}
       />
 
-      <TaskDetailDialog
-        taskId={detailTaskId}
-        currentUser={detailCurrentUser}
-        onClose={handleCloseDetail}
-        onTaskChanged={refreshTasksWithWarning}
-        onTaskMissing={refreshTasksWithWarning}
-      />
-
       <TaskFormDialog
-        open={formState.open} mode={formState.mode} initialTask={formState.task}
-        users={users} onClose={handleCloseForm} onSaved={handleTaskSaved} onTaskMissing={refreshTasksWithWarning}
+        open={formState.open}
+        mode={formState.mode}
+        initialTask={formState.task}
+        users={users}
+        onClose={handleCloseForm}
+        onSaved={handleTaskSaved}
+        onTaskMissing={handleSilentRefresh}
       />
 
-      <DeleteTaskDialog target={deleteTarget} onClose={handleCloseDelete} onDeleted={refreshTasksWithWarning} />
+      <DeleteTaskDialog target={deleteTarget} onClose={handleCloseDelete} onDeleted={handleSilentRefresh} />
     </section>
   );
 }

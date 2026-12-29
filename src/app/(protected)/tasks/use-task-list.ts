@@ -25,7 +25,7 @@ export interface UseTaskListResult {
   error: string | null;
   isUsersLoading: boolean;
   usersError: string | null;
-  refetchTasks: () => Promise<boolean>;
+  refetchTasks: (options?: { silent?: boolean }) => Promise<boolean>;
   refetchUsers: () => Promise<void>;
 }
 
@@ -90,54 +90,64 @@ export function useTaskList(assigneeId: string): UseTaskListResult {
   const usersRequestSeqRef = useRef(0);
   const usersAbortRef = useRef<AbortController | null>(null);
 
-  const refetchTasks = useCallback(async (): Promise<boolean> => {
-    taskAbortRef.current?.abort();
-    const controller = new AbortController();
-    taskAbortRef.current = controller;
+  const refetchTasks = useCallback(
+    async (options?: { silent?: boolean }): Promise<boolean> => {
+      const silent = options?.silent === true;
+      taskAbortRef.current?.abort();
+      const controller = new AbortController();
+      taskAbortRef.current = controller;
 
-    const seq = taskRequestSeqRef.current + 1;
-    taskRequestSeqRef.current = seq;
+      const seq = taskRequestSeqRef.current + 1;
+      taskRequestSeqRef.current = seq;
 
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const normalizedAssigneeId = assigneeId.trim();
-      const response = await apiClient.get<unknown>(TASKS_API_PATH, {
-        params: normalizedAssigneeId ? { assigneeId: normalizedAssigneeId } : undefined,
-        timeout: READ_TIMEOUT_MS,
-        signal: controller.signal,
-      });
-
-      if (seq !== taskRequestSeqRef.current) {
-        return true;
+      if (!silent) {
+        setIsLoading(true);
+        setError(null);
       }
 
-      const nextTasks = extractTasks(response.data);
-      if (!nextTasks) {
-        setTasks([]);
-        setError(API_ERROR_MESSAGES.INTERNAL);
+      try {
+        const normalizedAssigneeId = assigneeId.trim();
+        const response = await apiClient.get<unknown>(TASKS_API_PATH, {
+          params: normalizedAssigneeId ? { assigneeId: normalizedAssigneeId } : undefined,
+          timeout: READ_TIMEOUT_MS,
+          signal: controller.signal,
+        });
+
+        if (seq !== taskRequestSeqRef.current) {
+          return true;
+        }
+
+        const nextTasks = extractTasks(response.data);
+        if (!nextTasks) {
+          if (!silent) {
+            setTasks([]);
+            setError(API_ERROR_MESSAGES.INTERNAL);
+          }
+          return false;
+        }
+
+        setTasks(nextTasks);
+        setError(null);
+        return true;
+      } catch (err: unknown) {
+        if (isCanceledError(err) || seq !== taskRequestSeqRef.current) {
+          return true;
+        }
+
+        const parsed = parseApiError(err);
+        if (!silent) {
+          setTasks([]);
+          setError(parsed.message);
+        }
         return false;
+      } finally {
+        if (seq === taskRequestSeqRef.current) {
+          setIsLoading(false);
+        }
       }
-
-      setTasks(nextTasks);
-      setError(null);
-      return true;
-    } catch (err: unknown) {
-      if (isCanceledError(err) || seq !== taskRequestSeqRef.current) {
-        return true;
-      }
-
-      const parsed = parseApiError(err);
-      setTasks([]);
-      setError(parsed.message);
-      return false;
-    } finally {
-      if (seq === taskRequestSeqRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [assigneeId]);
+    },
+    [assigneeId],
+  );
 
   const refetchUsers = useCallback(async (): Promise<void> => {
     usersAbortRef.current?.abort();
