@@ -122,5 +122,12 @@ M01의 자동화 미검증 UI·접근성 항목은 해당 변경/최종 검수�
 | U01~U04 (+U05) | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 25/25 PASS (KST 마감일 정책 경계 포함) |
 | I01~I14 | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 13개 파일, 40/40 PASS (`i05-due-date-policy.test.ts` 포함) |
 | E01~E06 | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.66 | **PASS** | `npm run test:e2e` — 8개 spec, 18/18 PASS (클린 빌드 후 직렬 실행, 카드형 UI·N+1 차단·메모 정책 포함) |
-| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(`120px`/`96px`)·스크롤·가로 넘침 실측 확인 완료. 수동 접근성 전수 점검(M01 일부), 실제 Discord 채널(M02), 홈서버 Node 22/PostgreSQL 14.25/HTTPS/방화벽/HAROO 격리(M03), 운영 DB 백업·권한·로그 마스킹(M04)은 배포 시 수행 필요 |
+| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(`120px`/`96px`)·스크롤·가로 넘침 실측 확인 완료. 홈서버 읽기 전용 보안 점검(`HTTP 301→HTTPS 200`, `127.0.0.1:3100`/`5433` 격리, `.env.production` `0600`, `database/` `0700`, HAROO 11개 프로세스 무중단) 완료. 외부망 실접속, 실제 Discord 연동(미구현), `sudo ufw status` 확인은 수동 확인 필요 |
+
+## 8. 종합 보안 검증 및 의존성 리스크 수용 기록 (2026-12-29)
+
+- **보안 자동화 테스트:** 단위 `u04` **5/5 PASS**, 통합 8개 파일(`i01`, `i02`, `i07~i10`, `i12`, `i13~i14`) **27/27 PASS**.
+- **정적·비밀정보 스캔:** 위험 패턴(`dangerouslySetInnerHTML`, `innerHTML`, `eval`, `$queryRawUnsafe`, `$executeRawUnsafe`, 웹훅 URL 하드코딩), `console.log`/`dir`, Git 추적 `.env*` 파일 모두 **0건**.
+- **의존성 보안(`npm audit --omit=dev`):** Critical **0건**, High **6건**(`prisma`, `@prisma/config`, `deepmerge-ts`, `effect`, `postcss`, `zod`), Moderate **1건**(`next`).
+  - **결정(리스크 수용):** 7건 모두 메이저 버전 업그레이드(`prisma@7.10.1`, `next@16.5.3`, `zod@4.6.7`)에서만 패치 가능해 Breaking Change 위험이 크므로, 현 안정 버전(`next 15`, `prisma 6`, `zod 3`)을 유지하고 추후 별도 마이그레이션 작업으로 관리한다.
 
