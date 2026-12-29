@@ -1,12 +1,61 @@
-# dsm-task-manager
+# DSM Task Manager
 
-Mini Task Management System (DSM 미니 업무관리 웹앱)
+디자인팀을 위한 미니 업무관리 시스템
 
-## 문서 진입점 및 AI 필수 조회 규칙
+업무 배정부터 진행 상태 관리, 완료 알림, 담당자별 업무량 파악까지 하나의 웹앱에서 관리합니다.
 
-- **중앙 공통 규칙 (심볼릭 링크, 수정 금지):** `/docs/.antigravity/rules/AGENT.md`, `/docs/agent_docs/conventions/ConventionsCoreRules.md` (웹 작업 시 `ConventionsWebConventions.md`, 코드 작업 시 `LintRules.md` 추가)
-- **프로젝트 문서 진입점:** [project_docs/dsm-task-manager/README.md](./project_docs/dsm-task-manager/README.md)
-- **확정 테스트 명세 (필수 조회):** [project_docs/dsm-task-manager/ai_docs/testing/test-spec.md](./project_docs/dsm-task-manager/ai_docs/testing/test-spec.md)
-- **추적성 매트릭스:** [project_docs/dsm-task-manager/human_docs/traceability-matrix.md](./project_docs/dsm-task-manager/human_docs/traceability-matrix.md)
+**[서비스 바로가기](https://dsm-task.harooo.co.kr)**
 
-기능 구현·수정 전 중앙 공통 규칙 → 프로젝트 문서 진입점 → 관련 `ai_docs` 가이드 → `test-spec.md` → 기존 테스트 순으로 조회한다.
+---
+
+## 주요 기능
+
+| 기능 | 설명 |
+| --- | --- |
+| 인증 및 권한 관리 | 관리자·일반 사용자 역할별 접근 제어 |
+| 업무 관리 | 업무 등록, 수정, 삭제 및 담당자 배정 |
+| 진행 상태 관리 | 미진행 → 진행중 → 완료 |
+| 업무 조회 | 담당자별·상태별 필터 및 내 업무 조회 |
+| 완료 알림 | Discord Webhook 연동 |
+| 소요 시간 기록 | 업무 시작부터 완료까지의 시간 기록 |
+| 대시보드 | 담당자별 업무량 및 진행 현황 확인 |
+
+## 기술 스택
+
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
+
+| 구분 | 기술 |
+| --- | --- |
+| Frontend | Next.js · React · TypeScript · Tailwind CSS |
+| Backend | Next.js Route Handlers · Auth.js · Zod |
+| Database | PostgreSQL · Prisma |
+| Testing | Vitest · Playwright |
+| Infrastructure | Ubuntu · Nginx · PM2 |
+| AI Development | ChatGPT · Antigravity · MCP |
+
+## 개발 원칙
+
+- 명세 기반 AI 에이전트 개발
+- 단일 책임 원칙 및 모듈 독립성
+- 서버 측 권한 검증 및 데이터 무결성
+- 단위·통합·E2E 테스트
+- 코드·테스트·문서 3-Way 동기화
+
+## 프로젝트 문서
+
+- [사용 설명서](./project_docs/dsm-task-manager/human_docs/submission/user-guide.md)
+- [AI 활용 메모](./project_docs/dsm-task-manager/human_docs/submission/ai-usage-memo.md)
+- [프로젝트 설계 및 개발 문서](./project_docs/dsm-task-manager/README.md)
+- [테스트 명세](./project_docs/dsm-task-manager/ai_docs/testing/test-spec.md)
+- [요구사항 추적성 매트릭스](./project_docs/dsm-task-manager/human_docs/traceability-matrix.md)
+- [AI 에이전트 개발 지침](./AGENTS.md)
+
+개발 작업 전 AI 에이전트 개발 지침 및 프로젝트 문서 진입점을 확인합니다.
+
+---
+
+DSM International 실무과제 · 2026
