@@ -21,14 +21,9 @@ export const memoSchema = z
   .optional()
   .transform((value) => (value === undefined || value === '' ? null : value));
 
-export const dueDateSchema = z
-  .string()
-  .refine(isValidDateOnly, '유효한 날짜 형식(YYYY-MM-DD)이어야 합니다.');
+export const dueDateSchema = z.string().refine(isValidDateOnly, '유효한 날짜 형식(YYYY-MM-DD)이어야 합니다.');
 
-export const versionSchema = z
-  .number()
-  .int('버전은 정수여야 합니다.')
-  .min(0, '버전은 0 이상이어야 합니다.');
+export const versionSchema = z.number().int('버전은 정수여야 합니다.').min(0, '버전은 0 이상이어야 합니다.');
 
 const nextTaskStatusSchema = z.enum([TASK_STATUS.IN_PROGRESS, TASK_STATUS.COMPLETED]);
 

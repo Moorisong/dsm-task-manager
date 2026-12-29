@@ -22,11 +22,7 @@ export function getAllowedOrigins(authUrl: string, nodeEnv: string | undefined):
   const expectedUrl = new URL(authUrl);
   const allowed = new Set<string>([expectedUrl.origin]);
 
-  if (
-    nodeEnv === DEVELOPMENT_ENV &&
-    expectedUrl.protocol === 'http:' &&
-    DEV_LOOPBACK_HOSTS.has(expectedUrl.hostname)
-  ) {
+  if (nodeEnv === DEVELOPMENT_ENV && expectedUrl.protocol === 'http:' && DEV_LOOPBACK_HOSTS.has(expectedUrl.hostname)) {
     const portPart = expectedUrl.port ? `:${expectedUrl.port}` : '';
     for (const host of DEV_LOOPBACK_HOSTS) {
       allowed.add(`http://${host}${portPart}`);

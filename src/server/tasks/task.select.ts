@@ -19,10 +19,7 @@ export const TASK_SELECT = {
   },
 } satisfies Prisma.TaskSelect;
 
-export const TASK_LIST_ORDER_BY: readonly Prisma.TaskOrderByWithRelationInput[] = [
-  { dueDate: 'asc' },
-  { id: 'asc' },
-];
+export const TASK_LIST_ORDER_BY: readonly Prisma.TaskOrderByWithRelationInput[] = [{ dueDate: 'asc' }, { id: 'asc' }];
 
 export const UPDATABLE_TASK_FIELDS = ['title', 'assigneeId', 'dueDate', 'memo'] as const;
 

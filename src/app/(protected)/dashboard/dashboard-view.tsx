@@ -172,9 +172,7 @@ export function DashboardView() {
           role="alert"
           className={cn(
             'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm',
-            isUnauthenticated
-              ? 'border-amber-200 bg-amber-50 text-amber-950'
-              : 'border-red-200 bg-red-50 text-red-900',
+            isUnauthenticated ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-red-200 bg-red-50 text-red-900',
           )}
         >
           <div className="flex items-center gap-2">
