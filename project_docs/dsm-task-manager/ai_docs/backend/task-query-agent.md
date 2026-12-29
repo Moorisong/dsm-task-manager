@@ -27,6 +27,7 @@ src/server/tasks/
 2. **task.mapper.ts:**
    - `toTaskSummary`: `assigneeName = row.assignee.displayName`, `dueDate = toDateOnlyString(row.dueDate)`.
    - `toTaskDetail`: Summary + `memo ?? null`, `startedAt?.toISOString() ?? null`, `completedAt?.toISOString() ?? null`, `elapsedSeconds = status === 'COMPLETED' ? computeElapsedSeconds(...) : null`.
+- 쓰기 모듈은 `TASK_SELECT`와 순수 DTO 매퍼만 재사용한다. 수정·상태 변경 성공 결과는 쓰기 트랜잭션 내부에서 확보하며 커밋 후 일반 상세 조회에 의존하지 않는다.
 3. **task-query.service.ts:**
    - `listTasks`: `where: { deletedAt: null, ...(assigneeId && { assigneeId }) }`, `orderBy: [{ dueDate: 'asc' }, { id: 'asc' }]`.
    - `assigneeId`가 유효 UUID이지만 존재하지 않는 사용자면 `VALIDATION_ERROR`(`fieldErrors.assigneeId`) — 기획 "잘못된 담당자 → 400" 적용(설계 결정, 변경 시 승인 필요).

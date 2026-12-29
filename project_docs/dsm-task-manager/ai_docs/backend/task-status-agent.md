@@ -25,25 +25,25 @@ src/server/tasks/
 ```
 
 ### 🛠️ 개발 단계
-1. **이전 상태 도출:** `PREVIOUS_STATUS = new Map([['IN_PROGRESS','PENDING'],['COMPLETED','IN_PROGRESS']])`. 요청 `status`가 Map에 없으면 스키마 단계에서 400.
+1. **이전 상태 도출:** 공유 `getPreviousStatus(status)`로 NEXT_STATUS에서 이전 상태를 도출한다. 요청 `status`가 허용 스키마 밖이면 400. 독립 역방향 Map 정의 금지.
 2. **시각 데이터:** `now = clock.now()`. `IN_PROGRESS` → `{ startedAt: now }`, `COMPLETED` → `{ completedAt: now }`. 다른 시각 필드는 data에 넣지 않음(기존 값 보존).
 3. **원자적 갱신:**
 ```ts
 prisma.task.updateMany({
-  where: { id, version, deletedAt: null, status: PREVIOUS_STATUS.get(status),
+  where: { id, version, deletedAt: null, status: getPreviousStatus(status),
            ...(user.role !== 'ADMIN' && { assigneeId: user.id }) },
   data: { status, ...timestampData, version: { increment: 1 } },
 });
 ```
 4. **실패 판정(`count === 0`) — 순서 고정:** 재조회 `{ assigneeId, deletedAt }` → 없음/삭제 → `NOT_FOUND`(404) → 일반 사용자이고 `assigneeId !== user.id` → `FORBIDDEN`(403) → 그 외(version 불일치·잘못된 전이·중복 완료) → `CONFLICT`(409).
-5. **성공 후:** `getTaskDetail(id)`(task-query)로 DTO 생성. `status === 'COMPLETED'`인 경우에만 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds })`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
+5. **성공 후:** 조건부 갱신과 `TASK_SELECT` 조회 및 `toTaskDetail` 변환을 동일 Prisma 트랜잭션에서 수행해 갱신 시점 DTO를 확보한다. 행 잠금은 커밋까지 유지한다. 커밋 후 재조회하지 않고 확보한 DTO로 응답과 알림을 구성한다. `status === 'COMPLETED'`인 경우에만 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds })`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
    - 알림 호출은 DB 갱신이 완료된 뒤 실행(트랜잭션 내부 호출 금지). 알림 함수는 예외를 던지지 않고 `'sent' | 'failed'`만 반환하는 계약.
 6. **route.ts:** `params.id` UUID 검증 → `parseJsonBody(changeStatusSchema)`(strict) → 서비스 호출 → `jsonOk({ task, notification })`.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
 - **[플랫폼 락]:** Prisma 조건부 `updateMany` 기반 원자성. 별도 락·큐·재시도 워커 금지.
-- **[하드코딩 금지]:** 전이 규칙은 `NEXT_STATUS`/`PREVIOUS_STATUS` Map으로만 판단(if-else 체인 금지).
+- **[하드코딩 금지]:** 전이 규칙은 공유 `NEXT_STATUS`와 파생 조회 함수으로만 판단(if-else 체인 금지).
 - `new Date()` 직접 호출 금지 → `clock.now()` 사용. 클라이언트가 보낸 시각·상태 외 필드는 strict 스키마로 거부.
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오

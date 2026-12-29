@@ -16,7 +16,7 @@
 src/shared/                         # 클라이언트·서버 공용 (서버 전용 import 금지)
 ├── api/error-codes.ts              # ERROR_CODE 상수, HTTP_STATUS_BY_CODE Map, ApiErrorBody 타입
 ├── auth/login.schema.ts            # loginSchema, PASSWORD_MAX_BYTES=72, utf8ByteLength()
-├── task/task-status.ts             # TASK_STATUS, NEXT_STATUS Map, getNextStatus(), canTransition()
+├── task/task-status.ts             # TASK_STATUS, NEXT_STATUS Map, getNextStatus(), getPreviousStatus(), canTransition()
 ├── task/task.schemas.ts            # 필드·요청 Zod 스키마 (아래 표)
 ├── task/task.types.ts              # TaskSummary, TaskDetail, NotificationResult
 ├── user/user.types.ts              # UserSummary
@@ -65,7 +65,7 @@ interface DashboardTotals { total: number; pending: number; inProgress: number; 
 interface AssigneeWorkload extends DashboardTotals { assigneeId: string; assigneeName: string }
 interface ApiErrorBody { code: ErrorCode; message: string; fieldErrors?: Record<string, string[]> }
 ```
-3. **task-status.ts:** `NEXT_STATUS = new Map([['PENDING','IN_PROGRESS'],['IN_PROGRESS','COMPLETED']])`, `canTransition(from, to)`는 Map 조회 결과 일치 시에만 true(완료 재전이·역행·건너뛰기 false).
+3. **task-status.ts:** `NEXT_STATUS = new Map([['PENDING','IN_PROGRESS'],['IN_PROGRESS','COMPLETED']])`, `canTransition(from, to)`는 Map 조회 결과 일치 시에만 true(완료 재전이·역행·건너뛰기 false). `getPreviousStatus(to)`는 동일 NEXT_STATUS에서 역방향 조회하며 독립 전이 상수는 정의하지 않는다.
 4. **time 유틸:** `computeElapsedSeconds`는 `Math.floor((completed - started) / 1000)`, 하나라도 null이면 null. `formatKstDateTime`은 `Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ... })`로 `YYYY-MM-DD HH:mm`. `formatElapsed`: `< 60초 → '1분 미만'`, 이상이면 일·시간·분 계산 후 **0인 단위 생략**(예: `1일 3분`, `2시간`) — 생략 규칙은 U03 승인 시 확정.
 5. **env.ts:** `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`(필수), `DISCORD_WEBHOOK_URL`(선택; 없으면 알림 `failed`). 값은 절대 로그 출력 금지.
 6. **origin.ts:** POST/PATCH/DELETE에서 `Origin` 헤더가 `new URL(env.AUTH_URL).origin`과 다르거나 없으면 `AppError(FORBIDDEN)`.

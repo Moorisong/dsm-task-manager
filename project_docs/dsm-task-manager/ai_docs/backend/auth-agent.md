@@ -35,10 +35,11 @@ src/types/next-auth.d.ts   # Session.user.id/role, JWT.loginAt 타입 확장
    - `recordFailure(username, ip)`: 각 키에 대해 `now - windowStart > LOGIN_WINDOW_MS`면 카운트 리셋 → `failures += 1` → `failures >= 5`이면 `blockedUntil = now + LOGIN_BLOCK_MS`.
    - `recordSuccess(username)`: `account:` 키만 삭제(IP 유지).
    - `sweepExpired()`: 차단 만료 또는 윈도 만료 항목 삭제. 각 공개 메서드 진입 시 호출(타이머·`setInterval` 금지 → 자원 누수 방지).
+   - 동시 인증은 계정·IP 양쪽의 진행 중 검증 슬롯을 첫 await 전에 동기적으로 예약한다. 실패 횟수 + 예약 수가 5에 도달하면 추가 검증을 일시 거절(429)하며, 실제 5회 실패에 도달한 시점부터만 15분 차단한다. 예약은 성공·실패·예외 모두 finally에서 해제하고 실패 기록/성공 초기화와 해제를 동기적으로 처리한다. 진행 중 예약은 만료 정리로 삭제하지 않는다. 이미 차단된 키의 차단 종료 시각은 연장하지 않는다. POST 래퍼의 사전 검사는 예약을 중복 생성하지 않으며 authorize가 최종 예약을 소유한다. 동시 제한 오류도 실제 HTTP 429로 전달되는지 확인한다.
    - 프로세스 단일 인스턴스는 `globalThis` 캐시(개발 HMR 중복 방지).
 3. **client-ip.ts:** `headers.get('x-real-ip')`만 사용(`X-Forwarded-For` 등 외부 전달 헤더 무시). 값이 없으면 고정 키 `'unknown'`(앱은 127.0.0.1 바인딩이라 운영에서는 항상 Nginx 경유).
 4. **credentials.ts — `authorizeCredentials`:**
-   1) `loginSchema` 검증 실패 → `null` 2) `isBlocked` → `RateLimitedSignin`(`CredentialsSignin` 확장, `code='rate_limited'`) throw 3) `username`으로 사용자 조회 4) `verifyPassword` 5) 실패 → `recordFailure` 후 `null` 6) 성공 → `recordSuccess` 후 `{ id, name: displayName, role }` 반환.
+   1) `loginSchema` 검증 실패 → `null` 2) `isBlocked` 및 원자적 슬롯 예약 실패 → `RateLimitedSignin`(`CredentialsSignin` 확장, `code='rate_limited'`) throw 3) `username`으로 사용자 조회 4) `verifyPassword` 5) 실패 → `recordFailure` 후 `null` 6) 성공 → `recordSuccess` 후 `{ id, name: displayName, role }` 반환.
 5. **auth.ts:**
    - `session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS }`, `pages: { signIn: '/login' }`.
    - `callbacks.jwt`: 최초 로그인 시 `token.sub = user.id`, `token.role`, `token.loginAt = nowSec`. 이후 `isLoginExpired(token.loginAt, nowSec)`면 `null` 반환(세션 무효화) — 갱신(rolling)이 쿠키 만료를 늘려도 **절대 8시간**을 넘지 못함.
