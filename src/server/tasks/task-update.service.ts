@@ -3,10 +3,17 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/server/db/prisma';
+import { AppError } from '@/server/http/app-error';
 import { userExists } from '@/server/users/user.service';
-import type { UpdateTaskInput } from '@/shared/task/task.schemas';
+import { ERROR_CODE } from '@/shared/api/error-codes';
+import { PAST_DUE_DATE_MESSAGE, type UpdateTaskInput } from '@/shared/task/task.schemas';
 import type { TaskDetail } from '@/shared/task/task.types';
-import { fromDateOnlyString } from '@/shared/time/date-only';
+import {
+  fromDateOnlyString,
+  getTodayKstDateOnly,
+  isDueDateAllowedForUpdate,
+  toDateOnlyString,
+} from '@/shared/time/date-only';
 
 import { clock } from './clock';
 import {
@@ -47,6 +54,26 @@ export async function updateTask(id: string, input: UpdateTaskInput): Promise<Ta
 
   try {
     return await prisma.$transaction(async (tx) => {
+      const current = await tx.task.findUnique({
+        where: { id },
+        select: { dueDate: true, version: true, deletedAt: true },
+      });
+
+      if (!current || current.deletedAt !== null) {
+        return resolveFailedUpdate(id, tx);
+      }
+
+      if (current.version !== input.version) {
+        return resolveFailedUpdate(id, tx);
+      }
+
+      const todayKst = getTodayKstDateOnly(clock.now());
+      if (!isDueDateAllowedForUpdate(input.dueDate, toDateOnlyString(current.dueDate), todayKst)) {
+        throw new AppError(ERROR_CODE.VALIDATION_ERROR, '입력값을 확인해 주세요.', {
+          dueDate: [PAST_DUE_DATE_MESSAGE],
+        });
+      }
+
       const updated = await tx.task.updateMany({
         where: {
           id,

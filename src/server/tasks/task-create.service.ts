@@ -7,9 +7,16 @@ import { AppError } from '@/server/http/app-error';
 import { userExists } from '@/server/users/user.service';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
-import type { CreateTaskInput } from '@/shared/task/task.schemas';
+import { PAST_DUE_DATE_MESSAGE, type CreateTaskInput } from '@/shared/task/task.schemas';
 import type { TaskDetail } from '@/shared/task/task.types';
-import { fromDateOnlyString, toDateOnlyString } from '@/shared/time/date-only';
+import {
+  fromDateOnlyString,
+  getTodayKstDateOnly,
+  isDueDateAllowedForCreate,
+  toDateOnlyString,
+} from '@/shared/time/date-only';
+
+import { clock } from './clock';
 
 import {
   createAssigneeNotFoundError,
@@ -110,6 +117,12 @@ export async function createTask(input: CreateTaskInput): Promise<CreateTaskResu
 
   if (existing) {
     return resolveExistingRequest(existing, normalized);
+  }
+
+  if (!isDueDateAllowedForCreate(normalized.dueDate, getTodayKstDateOnly(clock.now()))) {
+    throw new AppError(ERROR_CODE.VALIDATION_ERROR, '입력값을 확인해 주세요.', {
+      dueDate: [PAST_DUE_DATE_MESSAGE],
+    });
   }
 
   try {

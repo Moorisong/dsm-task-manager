@@ -24,9 +24,9 @@ const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs',
-  md: 'h-9 px-4 text-sm',
-  lg: 'h-10 px-6 text-sm',
+  sm: 'h-8 px-3 text-xs leading-4',
+  md: 'h-10 px-4 text-sm leading-5',
+  lg: 'h-11 px-6 text-sm leading-5',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(

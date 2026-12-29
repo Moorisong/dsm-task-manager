@@ -2,6 +2,7 @@
 
 import { Input } from '@/components/web/ui/input';
 import { Label } from '@/components/web/ui/label';
+import { Select } from '@/components/web/ui/select';
 import { Textarea } from '@/components/web/ui/textarea';
 import type { ApiFieldErrors } from '@/lib/api/api-error';
 import { cn } from '@/lib/utils';
@@ -9,7 +10,7 @@ import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '@/shared/task/task.schemas';
 import type { TaskDetail } from '@/shared/task/task.types';
 import type { UserSummary } from '@/shared/user/user.types';
 
-import { TASK_FORM_SELECT_CLASS, type TaskFormValues } from './task-form-helpers';
+import type { TaskFormValues } from './task-form-helpers';
 
 export interface TaskFormFieldsProps {
   mode: 'create' | 'edit';
@@ -19,6 +20,8 @@ export interface TaskFormFieldsProps {
   fieldErrors: ApiFieldErrors;
   isSubmitting: boolean;
   selectedName: string;
+  minDueDate?: string;
+  overdueDueDateHint?: string | null;
   onFieldChange: <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => void;
 }
 
@@ -30,6 +33,8 @@ export function TaskFormFields({
   fieldErrors,
   isSubmitting,
   selectedName,
+  minDueDate,
+  overdueDueDateHint,
   onFieldChange,
 }: TaskFormFieldsProps) {
   const titleError = fieldErrors.title?.[0];
@@ -44,7 +49,7 @@ export function TaskFormFields({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="task-title">업무명 *</Label>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs leading-5 text-slate-500">
             {form.title.length} / {TITLE_MAX_LENGTH}자
           </span>
         </div>
@@ -61,12 +66,12 @@ export function TaskFormFields({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="task-assignee">담당자 *</Label>
-          <select
+          <Select
             id="task-assignee"
             value={form.assigneeId}
             disabled={isSubmitting}
             aria-invalid={Boolean(assigneeError)}
-            className={cn(TASK_FORM_SELECT_CLASS, assigneeError && 'border-red-400')}
+            className={cn(assigneeError && 'border-red-400')}
             onChange={(event) => onFieldChange('assigneeId', event.target.value)}
           >
             <option value="">담당자를 선택해 주세요</option>
@@ -75,7 +80,7 @@ export function TaskFormFields({
                 {user.displayName}
               </option>
             ))}
-          </select>
+          </Select>
           {assigneeError && <p className="text-xs text-red-600">{assigneeError}</p>}
         </div>
         <div className="space-y-1.5">
@@ -83,12 +88,14 @@ export function TaskFormFields({
           <Input
             id="task-due-date"
             type="date"
+            min={minDueDate}
             value={form.dueDate}
             disabled={isSubmitting}
             aria-invalid={Boolean(dueDateError)}
             onChange={(event) => onFieldChange('dueDate', event.target.value)}
           />
           {dueDateError && <p className="text-xs text-red-600">{dueDateError}</p>}
+          {!dueDateError && overdueDueDateHint && <p className="text-xs text-slate-600">{overdueDueDateHint}</p>}
         </div>
       </div>
 
@@ -101,7 +108,7 @@ export function TaskFormFields({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="task-memo">메모</Label>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs leading-5 text-slate-500">
             {form.memo.length} / {MEMO_MAX_LENGTH}자
           </span>
         </div>

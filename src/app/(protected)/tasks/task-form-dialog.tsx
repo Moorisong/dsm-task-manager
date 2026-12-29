@@ -15,15 +15,9 @@ import {
 } from '@/components/web/ui/dialog';
 import { isCanceledError, parseApiError } from '@/lib/api/api-error';
 import { apiClient } from '@/lib/api/axios-client';
-import {
-  API_ERROR_MESSAGES,
-  AUTH_ERROR_MESSAGES,
-  READ_TIMEOUT_MS,
-  TASK_MESSAGES,
-  WRITE_TIMEOUT_MS,
-} from '@/lib/constants/ui.constants';
-import { createTaskSchema, updateTaskSchema } from '@/shared/task/task.schemas';
+import { API_ERROR_MESSAGES, AUTH_ERROR_MESSAGES, READ_TIMEOUT_MS, TASK_MESSAGES } from '@/lib/constants/ui.constants';
 import type { TaskDetail } from '@/shared/task/task.types';
+import { getTodayKstDateOnly, isPastDueDate } from '@/shared/time/date-only';
 import type { UserSummary } from '@/shared/user/user.types';
 
 import { TaskConflictPanel } from './task-conflict-panel';
@@ -33,7 +27,9 @@ import {
   EDIT_TASK_DESC,
   EMPTY_TASK_FORM,
   INITIAL_TASK_SUBMIT,
-  mapZodIssues,
+  OVERDUE_DUE_DATE_HINT,
+  submitTaskRequest,
+  validateTaskForm,
   type TaskFormSubmitState,
   type TaskFormValues,
 } from './task-form-helpers';
@@ -140,35 +136,17 @@ export function TaskFormDialog({
       return;
     }
 
-    const payload = { title: form.title, assigneeId: form.assigneeId, dueDate: form.dueDate, memo: form.memo };
-    const validation =
-      mode === 'create'
-        ? createTaskSchema.safeParse({ ...payload, requestId: requestIdRef.current })
-        : updateTaskSchema.safeParse({ ...payload, version: form.version });
-    if (!validation.success) {
-      patchUi({ fieldErrors: mapZodIssues(validation.error.issues), submitError: API_ERROR_MESSAGES.VALIDATION });
+    const validation = validateTaskForm(mode, form, requestIdRef.current, initialTask);
+    if (!validation.ok) {
+      patchUi({ fieldErrors: validation.fieldErrors, submitError: validation.submitError });
       return;
     }
 
     submittingRef.current = true;
     patchUi({ isSubmitting: true, fieldErrors: {}, submitError: null, pendingRetryCheck: false, readyNotice: null });
     try {
-      const opt = { timeout: WRITE_TIMEOUT_MS };
-      const res =
-        mode === 'create'
-          ? await apiClient.post<{ task: TaskDetail }>('/api/tasks', validation.data, opt)
-          : await apiClient.patch<{ task: TaskDetail }>(`/api/tasks/${initialTask!.id}`, validation.data, opt);
-      const saved = res.data.task;
-      const reassigned =
-        mode === 'edit' && initialTask && saved.assigneeId !== initialTask.assigneeId
-          ? { from: initialTask.assigneeName, to: saved.assigneeName }
-          : undefined;
-      const okMsg = reassigned
-        ? `담당자가 ${reassigned.from}에서 ${reassigned.to}(으)로 변경되었습니다.`
-        : mode === 'create'
-          ? TASK_MESSAGES.CREATE_SUCCESS
-          : TASK_MESSAGES.UPDATE_SUCCESS;
-      toast.success(okMsg);
+      const { saved, reassigned, message } = await submitTaskRequest(mode, validation.data, initialTask);
+      toast.success(message);
       try {
         await onSaved(saved, reassigned);
       } catch {
@@ -182,9 +160,8 @@ export function TaskFormDialog({
       } else if (parsed.status === 401) {
         patchUi({ submitError: AUTH_ERROR_MESSAGES.SESSION_EXPIRED });
       } else if (parsed.status === 403) {
-        const msg = parsed.message || AUTH_ERROR_MESSAGES.FORBIDDEN;
         const lock = mode === 'edit' ? { requiresLatestCheck: true, pendingRetryCheck: true } : {};
-        patchUi({ submitError: msg, ...lock });
+        patchUi({ submitError: parsed.message || AUTH_ERROR_MESSAGES.FORBIDDEN, ...lock });
       } else if (parsed.status === 404) {
         toast.error(TASK_MESSAGES.NOT_FOUND);
         if (onTaskMissing) await onTaskMissing();
@@ -221,17 +198,11 @@ export function TaskFormDialog({
   };
 
   const selectedName = users.find((user) => user.id === form.assigneeId)?.displayName ?? '';
-  const {
-    fieldErrors,
-    isSubmitting,
-    isCheckingLatest,
-    conflictLatest,
-    submitError,
-    pendingRetryCheck,
-    requiresLatestCheck,
-  } = ui;
+  const todayKst = getTodayKstDateOnly();
+  const isOverdueEdit = mode === 'edit' && initialTask !== null && isPastDueDate(initialTask.dueDate, todayKst);
+  const { fieldErrors, isSubmitting, isCheckingLatest, conflictLatest, submitError } = ui;
   const submitDisabled =
-    isSubmitting || isCheckingLatest || Boolean(conflictLatest) || (mode === 'edit' && requiresLatestCheck);
+    isSubmitting || isCheckingLatest || Boolean(conflictLatest) || (mode === 'edit' && ui.requiresLatestCheck);
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !submittingRef.current && !isSubmitting && onClose()}>
@@ -249,6 +220,8 @@ export function TaskFormDialog({
             fieldErrors={fieldErrors}
             isSubmitting={isSubmitting}
             selectedName={selectedName}
+            minDueDate={isOverdueEdit ? undefined : todayKst}
+            overdueDueDateHint={isOverdueEdit ? OVERDUE_DUE_DATE_HINT : null}
             onFieldChange={setField}
           />
           {ui.readyNotice && (
@@ -270,7 +243,7 @@ export function TaskFormDialog({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p className="flex-1">{submitError}</p>
               </div>
-              {pendingRetryCheck && mode === 'edit' && initialTask && (
+              {ui.pendingRetryCheck && mode === 'edit' && initialTask && (
                 <Button
                   type="button"
                   variant="outline"

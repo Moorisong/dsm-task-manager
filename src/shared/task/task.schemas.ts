@@ -5,6 +5,7 @@ import { isValidDateOnly } from '../time/date-only';
 
 export const TITLE_MAX_LENGTH = 100;
 export const MEMO_MAX_LENGTH = 2000;
+export const PAST_DUE_DATE_MESSAGE = '마감일은 오늘 이후 날짜만 선택할 수 있습니다.';
 
 export const uuidSchema = z.string().uuid('올바른 식별자 형식이 아닙니다.');
 
