@@ -84,6 +84,7 @@ flowchart LR
 - [데이터베이스 설계](./human_docs/database/dsm-task-manager-database.md)
 - [인프라·운영·인수인계](./human_docs/infra/dsm-task-manager-infra.md)
 - [테스트 전략](./human_docs/testing/dsm-task-manager-test-strategy.md)
+- 제출물: [사용자 가이드](./human_docs/submission/user-guide.md) · [AI 활용 메모](./human_docs/submission/ai-usage-memo.md)
 
 제출물 및 일정은 노션 [DSM 실무과제 - 내부 개발 관리](https://app.notion.com/p/DSM-445c945d549281748552c718e3bac9b1?pvs=21)의 제출물 및 일정 항목을 기준으로 관리한다.
 

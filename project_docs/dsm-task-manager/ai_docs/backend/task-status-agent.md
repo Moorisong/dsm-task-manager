@@ -27,17 +27,17 @@ src/server/tasks/
 ### 🛠️ 개발 단계
 1. **이전 상태 도출:** 공유 `getPreviousStatus(status)`로 NEXT_STATUS에서 이전 상태를 도출한다. 요청 `status`가 허용 스키마 밖이면 400. 독립 역방향 Map 정의 금지.
 2. **시각 데이터:** `now = clock.now()`. `IN_PROGRESS` → `{ startedAt: now }`, `COMPLETED` → `{ completedAt: now }`. 다른 시각 필드는 data에 넣지 않음(기존 값 보존).
-3. **원자적 갱신:**
+3. **원자적 트랜잭션(`prisma.$transaction`):** 조건부 `tx.task.updateMany`, 실패 판정(`count === 0`), 성공 시 `TASK_SELECT` 조회 및 `toTaskDetail` 변환을 동일 트랜잭션에서 수행한다.
 ```ts
-prisma.task.updateMany({
+tx.task.updateMany({
   where: { id, version, deletedAt: null, status: getPreviousStatus(status),
            ...(user.role !== 'ADMIN' && { assigneeId: user.id }) },
   data: { status, ...timestampData, version: { increment: 1 } },
 });
 ```
-4. **실패 판정(`count === 0`) — 순서 고정:** 재조회 `{ assigneeId, deletedAt }` → 없음/삭제 → `NOT_FOUND`(404) → 일반 사용자이고 `assigneeId !== user.id` → `FORBIDDEN`(403) → 그 외(version 불일치·잘못된 전이·중복 완료) → `CONFLICT`(409).
-5. **성공 후:** 조건부 갱신과 `TASK_SELECT` 조회 및 `toTaskDetail` 변환을 동일 Prisma 트랜잭션에서 수행해 갱신 시점 DTO를 확보한다. 행 잠금은 커밋까지 유지한다. 커밋 후 재조회하지 않고 확보한 DTO로 응답과 알림을 구성한다. `status === 'COMPLETED'`인 경우에만 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds })`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
-   - 알림 호출은 DB 갱신이 완료된 뒤 실행(트랜잭션 내부 호출 금지). 알림 함수는 예외를 던지지 않고 `'sent' | 'failed'`만 반환하는 계약.
+4. **실패 판정(`count === 0`) — 순서 고정(동일 트랜잭션 내):** `tx.task.findUnique({ select: { assigneeId, deletedAt } })` → 없음/삭제 → `NOT_FOUND`(404) → 일반 사용자이고 `assigneeId !== user.id` → `FORBIDDEN`(403) → 그 외(version 불일치·잘못된 전이·중복 완료) → `CONFLICT`(409).
+5. **성공 후:** 동일 트랜잭션에서 `tx.task.findUnique({ select: TASK_SELECT })` 조회 및 `toTaskDetail(row)` 변환으로 갱신 시점 DTO를 확보하고 커밋한다. 커밋 후 재조회 금지. `status === 'COMPLETED'`인 경우에만 트랜잭션 외부에서 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds })`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
+   - 알림 함수는 예외를 던지지 않고 `'sent' | 'failed'`만 반환하는 계약.
 6. **route.ts:** `params.id` UUID 검증 → `parseJsonBody(changeStatusSchema)`(strict) → 서비스 호출 → `jsonOk({ task, notification })`.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
@@ -51,7 +51,7 @@ prisma.task.updateMany({
 - **U03(서버 부분):** `computeElapsedSeconds` 미진행·진행중 null, 완료 정수 초(밀리초 내림), 동일 시각 0.
 - **I07 상태·시간:** 고정 시각 주입 시 `startedAt`/`completedAt`이 서버 시각과 일치, 완료 `elapsedSeconds` 정확, 중복 완료·역행·건너뛰기 409이며 기존 시각·version 보존.
 - **I02:** 일반 사용자 본인 업무 전이 200, 타인 업무 403(DB 무변경), 관리자 모든 업무 200.
-- **I09 동시 변경:** 동일 version 상태 변경 동시 2건 → 1건 성공·1건 409. 재배정과 기존 담당자 상태 변경 경쟁 → 재배정 선커밋 시 기존 담당자 403, 실패 요청 무변경.
+- **I09 동시 변경·스냅샷:** 동일 version 상태 변경 동시 2건 → 1건 성공·1건 409. 재배정과 기존 담당자 상태 변경 경쟁 → 재배정 선커밋 시 기존 담당자 403, 실패 요청 무변경. 알림 전송 중 동시 수정·삭제가 발생해도 커밋 시점 DTO/알림 스냅샷을 유지하는지 검증(`tests/integration/i09-status-snapshot.test.ts`).
 - **I10(연동):** 완료 커밋 이후 알림 1회 호출, 중복 완료 409 시 추가 호출 없음, 알림 실패·타임아웃이어도 200 + `failed` + DB 완료 유지.
 - **I06(공유):** 삭제된 업무 상태 변경 404.
 - 시각·Discord HTTP만 테스트 대역 허용, DB 제약 우회 금지. 각 테스트 상단 시나리오 ID·예상 결과 주석.
