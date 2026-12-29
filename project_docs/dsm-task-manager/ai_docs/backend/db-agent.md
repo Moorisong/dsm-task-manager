@@ -77,7 +77,7 @@ ALTER TABLE "Task" ADD CONSTRAINT "Task_version_nonnegative_check" CHECK ("versi
 4. **prisma.ts:** `globalThis` 캐시로 개발 HMR 중복 인스턴스 방지. 쿼리 로그는 운영에서 비활성(메모·비밀정보 로그 금지).
 5. **날짜 변환 규칙 (api-common `shared/time/date-only.ts`와 연동):** 저장 시 `new Date(`${dueDate}T00:00:00.000Z`)`, 응답 시 `date.toISOString().slice(0, 10)`. 로컬 시간대 API(`getDate()` 등) 사용 금지.
 6. **seed.ts:**
-   - `seed-accounts.ts`에 `{ username, displayName, role, passwordEnvKey }[]` 정의. 제출용 관리자 1명(`SEED_ADMIN_PASSWORD`), 일반 사용자 1명 이상(`SEED_USER_PASSWORD`). 실제 아이디·인원은 구현 시 확정(TBD).
+   - `seed-accounts.ts`에 `{ username, displayName, role, passwordEnvKey }[]` 정의. **확정:** `admin`(관리자, `ADMIN`, `SEED_ADMIN_PASSWORD`), `user1`(디자이너A, `USER`, `SEED_USER_PASSWORD`), `user2`(디자이너B, `USER`, `SEED_USER_PASSWORD`). 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리.
    - 필요한 env 미설정 또는 UTF-8 72바이트 초과 시 즉시 실패(명확한 오류, 비밀번호 값은 출력 금지).
    - `auth-agent`의 `hashPassword()`로 해시. 존재 계정은 `upsert({ update: {} })` 또는 존재 확인 후 skip — **기존 계정·업무를 삭제·덮어쓰지 않음**.
    - `package.json`의 Prisma seed 설정으로 `npx prisma db seed` 실행.
@@ -88,7 +88,7 @@ ALTER TABLE "Task" ADD CONSTRAINT "Task_version_nonnegative_check" CHECK ("versi
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 구현 소스 단일 파일 300줄 초과 금지. fixture가 커지면 `tests/support/fixtures/*.ts`로 분리.
-- **[플랫폼 락]:** Next.js(App Router)·TypeScript·Prisma·PostgreSQL 14 전용. Docker·NoSQL·다른 ORM 도입 금지.
+- **[플랫폼 락]:** Next.js(App Router)·TypeScript·Prisma·PostgreSQL 전용(운영 명세 PostgreSQL 14.25, 로컬 개발/테스트는 Homebrew `postgresql@14` disabled로 인해 `postgresql@16` 사용). Docker·NoSQL·다른 ORM 도입 금지.
 - **[하드코딩 금지]:** 연결 문자열·비밀번호는 env만 사용. 상태·역할 값은 Prisma enum/공유 상수로만 참조.
 - Repository 추상화 계층 금지(Service가 Prisma 직접 사용). 운영 DB에서 `migrate dev`·`migrate reset`·초기화 실행 금지. 파괴적 마이그레이션은 사용자 승인 필수.
 

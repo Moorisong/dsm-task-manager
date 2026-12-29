@@ -68,7 +68,7 @@ interface ApiErrorBody { code: ErrorCode; message: string; fieldErrors?: Record<
 3. **task-status.ts:** `NEXT_STATUS = new Map([['PENDING','IN_PROGRESS'],['IN_PROGRESS','COMPLETED']])`, `canTransition(from, to)`는 Map 조회 결과 일치 시에만 true(완료 재전이·역행·건너뛰기 false). `getPreviousStatus(to)`는 동일 NEXT_STATUS에서 역방향 조회하며 독립 전이 상수는 정의하지 않는다.
 4. **time 유틸:** `computeElapsedSeconds`는 `Math.floor((completed - started) / 1000)`, 하나라도 null이면 null. `formatKstDateTime`은 `Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ... })`로 `YYYY-MM-DD HH:mm`. `formatElapsed`: `< 60초 → '1분 미만'`, 이상이면 일·시간·분 계산 후 **0인 단위 생략**(예: `1일 3분`, `2시간`) — 생략 규칙은 U03 승인 시 확정.
 5. **env.ts:** `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`(필수), `DISCORD_WEBHOOK_URL`(선택; 없으면 알림 `failed`). 값은 절대 로그 출력 금지.
-6. **origin.ts:** POST/PATCH/DELETE에서 `Origin` 헤더가 `new URL(env.AUTH_URL).origin`과 다르거나 없으면 `AppError(FORBIDDEN)`.
+6. **origin.ts:** POST/PATCH/DELETE에서 `Origin` 헤더를 검증해 불일치/누락 시 `AppError(FORBIDDEN)`. 개발 환경(`NODE_ENV === 'development'`)에서 `AUTH_URL`이 `http:` 로컬 루프백이면 동일 포트의 `localhost`/`127.0.0.1` 별칭을 모두 허용하고, 운영(`production`)·테스트(`test`)는 설정된 `AUTH_URL` Origin만 엄격 허용.
 7. **parse.ts:** JSON 파싱 실패·Zod 실패 → `VALIDATION_ERROR` + `fieldErrors`(`error.flatten().fieldErrors`). 알 수 없는 키는 `fieldErrors`에 해당 키로 표시.
 8. **with-api-handler.ts:** 처리 순서 고정.
    1) `requestId = crypto.randomUUID()` 2) `mutation`이면 Origin 검증 3) `getCurrentUser()`(user-agent) → 없으면 401 4) `access === 'admin'`이고 `role !== 'ADMIN'`이면 403 5) handler(ctx: `{ request, user, requestId, params }`) 6) 성공/오류 응답 모두 `Cache-Control: no-store`.

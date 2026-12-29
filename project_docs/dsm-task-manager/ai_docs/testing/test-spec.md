@@ -90,8 +90,8 @@
 
 | ID | 실행 환경 | 결과 (PASS/FAIL/BLOCKED) | 근거 (명령·스크린샷·비고) |
 | :-- | :-- | :-- | :-- |
-| U01~U04 | 미실행 (문서 단계) | BLOCKED | 구현 전 |
-| I01~I14 | 미실행 (문서 단계) | BLOCKED | 구현 전 |
-| E01~E06 | 미실행 (문서 단계) | BLOCKED | 구현 전 |
-| M01~M04 | 미실행 (문서 단계) | BLOCKED | 배포 전 |
+| U01~U04 (+U05) | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 24/24 PASS (465ms) |
+| I01~I14 | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 11개 파일, 34/34 PASS (6.51s, 실제 Auth.js·API·DB 제약) |
+| E01~E06 | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.55 | **PASS** | `npm run test:e2e` — 6개 spec, 12/12 PASS (15.9s, `DISCORD_WEBHOOK_URL` 미설정으로 완료 알림 실패 경고 경로 포함 검증) |
+| M01~M04 | 미실행 (수동 QA / 홈서버 배포 환경) | **BLOCKED** | 수동 UI/접근성(M01), 실제 Discord 채널(M02), 홈서버 HTTPS/방화벽/기존 하루 서비스 격리(M03), 운영 DB 백업·권한·로그 마스킹(M04)은 배포 시 수행 필요 |
 
