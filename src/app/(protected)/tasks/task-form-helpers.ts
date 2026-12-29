@@ -50,6 +50,12 @@ export const EDIT_TASK_DESC = '업무 정보를 수정합니다. 상태와 시�
 export const OVERDUE_DUE_DATE_HINT =
   '기존 마감일이 지났습니다. 기존 날짜 유지 또는 오늘 이후 날짜로만 변경 가능합니다.';
 
+export const REQUIRED_FIELD_MESSAGES = {
+  title: '업무명을 입력해 주세요.',
+  assigneeId: '담당자를 선택해 주세요.',
+  dueDate: '마감일을 선택해 주세요.',
+} as const;
+
 export function mapZodIssues(issues: ZodIssue[]): ApiFieldErrors {
   const errors: ApiFieldErrors = {};
   for (const issue of issues) {
@@ -57,6 +63,20 @@ export function mapZodIssues(issues: ZodIssue[]): ApiFieldErrors {
     errors[key] = [...(errors[key] ?? []), issue.message];
   }
   return errors;
+}
+
+function applyRequiredFieldMessages(form: TaskFormValues, errors: ApiFieldErrors): ApiFieldErrors {
+  const next: ApiFieldErrors = { ...errors };
+  if (form.title.trim().length === 0) {
+    next.title = [REQUIRED_FIELD_MESSAGES.title];
+  }
+  if (form.assigneeId.trim().length === 0) {
+    next.assigneeId = [REQUIRED_FIELD_MESSAGES.assigneeId];
+  }
+  if (form.dueDate.trim().length === 0) {
+    next.dueDate = [REQUIRED_FIELD_MESSAGES.dueDate];
+  }
+  return next;
 }
 
 export type TaskFormValidationResult =
@@ -78,7 +98,7 @@ export function validateTaskForm(
   if (!validation.success) {
     return {
       ok: false,
-      fieldErrors: mapZodIssues(validation.error.issues),
+      fieldErrors: applyRequiredFieldMessages(form, mapZodIssues(validation.error.issues)),
       submitError: API_ERROR_MESSAGES.VALIDATION,
     };
   }

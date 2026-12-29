@@ -87,13 +87,15 @@ describe('I10: Discord 완료 알림 경계', () => {
     expect(fetchSpy.mock.calls[0]?.[0]).toBe(FAKE_WEBHOOK_URL);
 
     const parsedPayload = JSON.parse(capturedBody) as {
-      content: string;
+      username: string;
+      embeds: Array<{ title: string; description: string; color: number }>;
       allowed_mentions: { parse: unknown[] };
     };
     expect(parsedPayload.allowed_mentions).toEqual({ parse: [] });
-    expect(parsedPayload.content).toContain(task.title);
-    expect(parsedPayload.content).toContain(fixtures.userB.displayName);
-    expect(parsedPayload.content).not.toContain(secretMemo);
+    expect(parsedPayload.username).toBe('DSM Task Manager');
+    expect(parsedPayload.embeds[0]?.description).toContain(task.title);
+    expect(parsedPayload.embeds[0]?.description).toContain(fixtures.userB.displayName);
+    expect(parsedPayload.embeds[0]?.description).not.toContain(secretMemo);
 
     // 중복 완료 요청 409 시 추가 발송 없음
     const duplicateRes = await changeTaskStatus(

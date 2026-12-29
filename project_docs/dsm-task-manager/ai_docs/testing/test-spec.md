@@ -122,7 +122,7 @@ M01의 자동화 미검증 UI·접근성 항목은 해당 변경/최종 검수�
 | U01~U04 (+U05) | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 25/25 PASS (KST 마감일 정책 경계 포함) |
 | I01~I14 | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 13개 파일, 40/40 PASS (`i05-due-date-policy.test.ts` 포함) |
 | E01~E06 | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.66 | **PASS** | `npm run test:e2e` — 8개 spec, 18/18 PASS (클린 빌드 후 직렬 실행, 카드형 UI·N+1 차단·메모 정책 포함) |
-| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(`120px`/`96px`)·스크롤·가로 넘침 실측 확인 완료. 홈서버 읽기 전용 보안 점검(`HTTP 301→HTTPS 200`, `127.0.0.1:3100`/`5433` 격리, `.env.production` `0600`, `database/` `0700`, HAROO 11개 프로세스 무중단) 완료. 외부망 실접속, 실제 Discord 연동(미구현), `sudo ufw status` 확인은 수동 확인 필요 |
+| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(`120px`/`96px`)·스크롤·가로 넘침 실측 확인 완료. 홈서버 읽기 전용 보안 점검(`HTTP 301→HTTPS 200`, `127.0.0.1:3100`/`5433` 격리, `.env.production` `0600`, `database/` `0700`, 기존 서비스 11개 프로세스 무중단) 완료. 외부망 실접속, 실제 Discord 연동(미구현), `sudo ufw status` 확인은 수동 확인 필요 |
 
 ## 8. 종합 보안 검증 및 의존성 리스크 수용 기록 (2026-12-29)
 

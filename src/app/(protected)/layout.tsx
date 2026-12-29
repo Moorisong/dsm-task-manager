@@ -18,6 +18,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
       <SessionExpiredBanner />
       <AppHeader displayName={user.displayName} role={user.role} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+      <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-400">DSM Task Manager</footer>
     </div>
   );
 }

@@ -55,8 +55,29 @@ export function useTaskForm({
   const latestAbortRef = useRef<AbortController | null>(null);
 
   const patchUi = (next: Partial<TaskFormSubmitState>) => setUi((prev) => ({ ...prev, ...next }));
-  const setField = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
+  const setField = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => {
+    const nextForm = { ...form, [key]: value };
+    setForm(nextForm);
+    if (key !== 'version' && ui.fieldErrors[key]?.length) {
+      const validation = validateTaskForm(mode, nextForm, requestIdRef.current, initialTask);
+      const nextFieldError = validation.ok ? undefined : validation.fieldErrors[key];
+      setUi((prev) => {
+        const nextErrors = { ...prev.fieldErrors };
+        if (nextFieldError && nextFieldError.length > 0) {
+          nextErrors[key] = nextFieldError;
+        } else {
+          delete nextErrors[key];
+        }
+        const clearSubmitError =
+          Object.keys(nextErrors).length === 0 && prev.submitError === API_ERROR_MESSAGES.VALIDATION;
+        return {
+          ...prev,
+          fieldErrors: nextErrors,
+          ...(clearSubmitError ? { submitError: null } : {}),
+        };
+      });
+    }
+  };
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
@@ -209,4 +230,3 @@ export function useTaskForm({
     blockCloseWhileSubmitting,
   };
 }
-

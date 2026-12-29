@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -6,6 +7,10 @@ import { getCurrentUser } from '@/server/users/current-user';
 
 import { ASSIGNEE_QUERY_KEY } from './task-route.constants';
 import { TasksWorkspace } from './tasks-workspace';
+
+export const metadata: Metadata = {
+  title: '업무 목록',
+};
 
 const LOADING_FALLBACK_TEXT = '업무 목록을 불러오는 중입니다...';
 

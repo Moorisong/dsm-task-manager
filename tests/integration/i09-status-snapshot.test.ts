@@ -23,7 +23,7 @@ const TEST_PASSWORD = 'TestPassword123!';
 const TEST_WEBHOOK_URL = 'https://discord.example.test/api/webhooks/123456/test-token';
 const COMPLETED_AT = new Date('2026-12-20T09:05:00.000Z');
 const EXPECTED_ELAPSED_SECONDS = 300;
-const EXPECTED_ELAPSED_LABEL = '경과 시간: 5분';
+const EXPECTED_ELAPSED_LABEL = '**소요 시간**\n5분';
 const UPDATED_TITLE = '알림 전송 중 수정된 제목';
 const UPDATED_DUE_DATE = '2027-01-15';
 const ORIGINAL_CLOCK_NOW = clock.now;
@@ -41,11 +41,21 @@ function parseDiscordContent(body: BodyInit | null | undefined): string {
   }
 
   const parsed: unknown = JSON.parse(body);
-  if (typeof parsed !== 'object' || parsed === null || !('content' in parsed) || typeof parsed.content !== 'string') {
-    throw new Error('Discord 요청 본문에 content 문자열이 없습니다.');
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('embeds' in parsed) ||
+    !Array.isArray(parsed.embeds) ||
+    parsed.embeds.length === 0
+  ) {
+    throw new Error('Discord 요청 본문에 embeds 배열이 없습니다.');
+  }
+  const first: unknown = parsed.embeds[0];
+  if (typeof first !== 'object' || first === null || !('description' in first) || typeof first.description !== 'string') {
+    throw new Error('Discord Embed에 description 문자열이 없습니다.');
   }
 
-  return parsed.content;
+  return first.description;
 }
 
 describe('I09 & I10: 상태 완료 커밋 스냅샷 및 알림 격리', () => {
@@ -135,9 +145,9 @@ describe('I09 & I10: 상태 완료 커밋 스냅샷 및 알림 격리', () => {
       version: committedVersion,
     });
 
-    expect(capturedContent).toContain(`업무명: ${task.title}`);
-    expect(capturedContent).toContain(`담당자: ${fixtures.userB.displayName}`);
-    expect(capturedContent).toContain(`완료 시각: ${formatKstDateTime(COMPLETED_AT)}`);
+    expect(capturedContent).toContain(`**업무명**\n${task.title}`);
+    expect(capturedContent).toContain(`**담당자**\n${fixtures.userB.displayName}`);
+    expect(capturedContent).toContain(`**완료 시각 (KST)**\n${formatKstDateTime(COMPLETED_AT)}`);
     expect(capturedContent).toContain(EXPECTED_ELAPSED_LABEL);
     expect(capturedContent).not.toContain(UPDATED_TITLE);
     expect(capturedContent).not.toContain(fixtures.userC.displayName);
@@ -200,9 +210,9 @@ describe('I09 & I10: 상태 완료 커밋 스냅샷 및 알림 격리', () => {
       version: committedVersion,
     });
 
-    expect(capturedContent).toContain(`업무명: ${task.title}`);
-    expect(capturedContent).toContain(`담당자: ${fixtures.userB.displayName}`);
-    expect(capturedContent).toContain(`완료 시각: ${formatKstDateTime(COMPLETED_AT)}`);
+    expect(capturedContent).toContain(`**업무명**\n${task.title}`);
+    expect(capturedContent).toContain(`**담당자**\n${fixtures.userB.displayName}`);
+    expect(capturedContent).toContain(`**완료 시각 (KST)**\n${formatKstDateTime(COMPLETED_AT)}`);
     expect(capturedContent).toContain(EXPECTED_ELAPSED_LABEL);
 
     const dbRow = await getTestPrisma().task.findUnique({ where: { id: task.id } });

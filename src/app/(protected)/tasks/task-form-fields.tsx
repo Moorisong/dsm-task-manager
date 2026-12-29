@@ -58,6 +58,7 @@ export function TaskFormFields({
           value={form.title}
           disabled={isSubmitting}
           aria-invalid={Boolean(titleError)}
+          className={cn(titleError && 'border-red-400')}
           onChange={(event) => onFieldChange('title', event.target.value)}
         />
         {titleError && <p className="text-xs text-red-600">{titleError}</p>}
@@ -92,6 +93,7 @@ export function TaskFormFields({
             value={form.dueDate}
             disabled={isSubmitting}
             aria-invalid={Boolean(dueDateError)}
+            className={cn(dueDateError && 'border-red-400')}
             onChange={(event) => onFieldChange('dueDate', event.target.value)}
           />
           {dueDateError && <p className="text-xs text-red-600">{dueDateError}</p>}
@@ -117,6 +119,7 @@ export function TaskFormFields({
           value={form.memo}
           disabled={isSubmitting}
           aria-invalid={Boolean(memoError)}
+          className={cn(memoError && 'border-red-400')}
           onChange={(event) => onFieldChange('memo', event.target.value)}
         />
         {memoError && <p className="text-xs text-red-600">{memoError}</p>}

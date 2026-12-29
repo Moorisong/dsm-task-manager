@@ -109,16 +109,21 @@ describe('U05: 서버 순수 헬퍼 경계 검증 (대시보드 집계·알림 �
     const message = buildCompletionMessage(payloadWithMemo);
 
     expect(message.allowed_mentions).toEqual({ parse: [] });
-    expect(message.content).toContain('메인 배너 제작');
-    expect(message.content).toContain('@everyone 디자이너B');
-    expect(message.content).toContain('2027-01-01 00:00');
-    expect(message.content).toContain('1시간 1분');
-    expect(message.content).not.toContain(secretMemo);
+    expect(message.username).toBe('DSM Task Manager');
+    expect(message.embeds).toHaveLength(1);
+    const embed = message.embeds[0]!;
+    expect(embed.title).toBe('✅ 업무 완료 알림');
+    expect(embed.color).toBe(0x23a559);
+    expect(embed.description).toContain('메인 배너 제작');
+    expect(embed.description).toContain('@everyone 디자이너B');
+    expect(embed.description).toContain('2027-01-01 00:00');
+    expect(embed.description).toContain('1시간 1분');
+    expect(embed.description).not.toContain(secretMemo);
   });
 
   // 시나리오: U05-completion-message-under-minute (관련 명세: I10 순수 로직 경계)
   // 검증 내용: 경과 시간이 60초 미만일 때 '1분 미만' 표기 적용
-  // 예상 결과: content에 '1분 미만' 포함
+  // 예상 결과: embed description에 '1분 미만' 포함
   it('U05: 완료 알림 경과 시간이 1분 미만이면 1분 미만으로 표시한다', () => {
     const message = buildCompletionMessage({
       taskId: 'task-2',
@@ -129,7 +134,7 @@ describe('U05: 서버 순수 헬퍼 경계 검증 (대시보드 집계·알림 �
     });
 
     expect(message.allowed_mentions).toEqual({ parse: [] });
-    expect(message.content).toContain('1분 미만');
+    expect(message.embeds[0]?.description).toContain('1분 미만');
   });
 
   // 시나리오: U05-origin-env-policy (관련 명세: I13 신뢰 경계)

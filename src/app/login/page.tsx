@@ -1,9 +1,14 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { ROUTE_PATHS, SESSION_EXPIRED_QUERY_KEY, SESSION_EXPIRED_QUERY_VALUE } from '@/lib/constants/ui.constants';
 import { getCurrentUser } from '@/server/users/current-user';
 
 import { LoginForm } from './login-form';
+
+export const metadata: Metadata = {
+  title: '로그인',
+};
 
 export interface LoginPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
