@@ -1,0 +1,55 @@
+# Auth UI (진입·로그인·보호 라우팅) Agent Reference
+
+## 📝 1. 연동 기획 명세 ([dsm-task-manager-ui-ux.md §1~2](../../human_docs/frontend/dsm-task-manager-ui-ux.md), [dsm-task-manager-frontend-architecture.md §7.1~7.2](../../human_docs/frontend/dsm-task-manager-frontend-architecture.md))
+- `/`: 인증 여부에 따라 `/login` 또는 `/tasks`로 서버 리다이렉트.
+- `/login`: 미인증 전용, 인증 시 `/tasks`로 이동. 중앙 정렬 폼(아이디, 비밀번호, 로그인 버튼).
+- 성공 시 `/tasks` 이동, 실패 시 일반화된 오류 안내(계정 존재 여부 미노출). 제출 중 중복 요청 차단.
+- 로그인 제한(429) 시 잠시 후 재시도 안내.
+- 비밀번호는 **공백 변경(trim) 금지**, UTF-8 72바이트 초과 거부.
+- 회원가입·소셜 로그인·비밀번호 찾기 제외.
+
+## 🤖 2. AI 개발 지침 및 설계 구조
+### 🎯 목적
+서버 기준 접근 제어와 안전한 로그인 폼, 세션 만료 후 재로그인 안내 흐름을 제공한다.
+
+### 📦 패키지 및 타깃 클래스 경로 구조
+```text
+src/app/
+├── page.tsx                              # Server Component: getCurrentUser() → redirect('/tasks' | '/login')
+├── login/
+│   ├── page.tsx                          # Server Component: 인증 시 redirect('/tasks'), 아니면 <LoginForm />
+│   └── login-form.tsx                    # 'use client' LoginForm (입력값·오류·제출 상태 소유)
+└── (protected)/
+    ├── layout.tsx                        # 미인증 시 redirect('/login?reason=expired'?) — web-common 연동
+    └── dashboard/page.tsx                # (dashboard-ui) role !== 'ADMIN' → redirect('/tasks')
+```
+
+### 🛠️ 개발 단계
+1. **login-form.tsx 소유 상태:** `username`, `password`, `errorMessage`, `fieldErrors`, `isSubmitting`.
+2. **제출 흐름:**
+   1) `isSubmitting`이면 즉시 return(중복 제출 차단).
+   2) `loginSchema.safeParse({ username, password })` (`src/shared/auth/login.schema.ts` 재사용 — **password trim 금지**). 실패 시 `fieldErrors` 표시, **입력값 보존**.
+   3) `signIn('credentials', { username, password, redirect: false })` 호출.
+   4) 결과 처리:
+      - 성공(`!res.error`) → `router.replace('/tasks')` 및 `router.refresh()`.
+      - `res.code === 'rate_limited'` 또는 429 → "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+      - 그 외 오류 → "아이디 또는 비밀번호를 확인해 주세요." (계정 존재 여부 비노출).
+   5) 실패 시 **입력값 유지(단, 비밀번호 유지 여부는 실패 시 입력 보존 원칙 적용)**, `isSubmitting = false`.
+3. **세션 만료 쿼리:** `?reason=session-expired`가 전달되면 로그인 폼 상단에 "세션이 만료되었습니다. 다시 로그인해 주세요." 안내 표시.
+4. **접근성:** `<form noValidate>` + `<label htmlFor>` + `autoComplete="username"` / `"current-password"`, 오류 영역 `role="alert"`.
+5. **⚠️ Auth.js 429 전달 확인:** `auth-agent`와 동일하게, 클라이언트 `signIn()`이 서버 429/`CredentialsSignin` code를 정확히 전달하는지 구현 시 확인한다.
+
+## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
+- **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
+- **[플랫폼 락]:** Next.js App Router + Auth.js 클라이언트 `signIn` 전용. 별도 로그인 API 호출·로컬 스토리지 토큰 저장 금지.
+- **[하드코딩 금지]:** 경로·오류 문구는 상수화.
+- 비밀번호를 콘솔·URL 쿼리·상태 디버깅으로 노출하지 않는다.
+
+## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
+- **U01(로그인 부분):** `loginSchema` — 필수값 누락, 비밀번호 앞뒤 공백 보존, UTF-8 72바이트 허용/73바이트 거부.
+- **E02(공유):** 미인증 상태로 `/tasks`, `/dashboard` 직접 접근 시 `/login` 이동. 일반 사용자가 `/dashboard` 접근 시 `/tasks` 이동.
+- **E06:** 세션 만료 후 보호 API 호출 → 재로그인 안내 및 재로그인 성공 시 정상 이용.
+- **E05(공유):** 로그인 버튼 연속 클릭 시 중복 요청 차단.
+- **M01:** 모바일·PC 중앙 정렬 로그인 폼, 키보드 Enter 제출 및 오류 포커스/알림.
+- 각 테스트 상단 시나리오 ID·예상 결과 주석.
+
