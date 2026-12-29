@@ -5,13 +5,16 @@ import { AlertTriangle, Calendar, Clock, RefreshCw, User } from 'lucide-react';
 import { StatusBadge } from '@/components/web/status-badge';
 import { Button } from '@/components/web/ui/button';
 import { STATUS_ACTION_LABEL, type UiTaskActionStatus, type UiUserRole } from '@/lib/constants/ui.constants';
+import { cn } from '@/lib/utils';
 import { getNextStatus } from '@/shared/task/task-status';
 import type { TaskDetail } from '@/shared/task/task.types';
+import { getTodayKstDateOnly, isPastDueDate } from '@/shared/time/date-only';
 import { formatElapsed, formatKstDateTime } from '@/shared/time/format';
 
 import type { TaskCardActionState } from './use-task-card-actions';
 
 const STALE_WARNING_MESSAGE = '최신 정보 확인에 실패했습니다. 최신 정보를 다시 조회한 뒤 변경할 수 있습니다.';
+const EMPTY_MEMO_MESSAGE = '등록된 메모가 없습니다.';
 const REFRESH_LABEL = '최신 내용 다시 조회';
 const UPDATING_LABEL = '처리 중...';
 const EDIT_LABEL = '수정';
@@ -32,6 +35,32 @@ function toActionStatus(status: TaskDetail['status']): UiTaskActionStatus | null
   return next === 'IN_PROGRESS' || next === 'COMPLETED' ? next : null;
 }
 
+interface DueDateMeta {
+  textClass: string;
+  iconClass: string;
+  label: string | null;
+}
+
+const DEFAULT_DUE_DATE_META: DueDateMeta = {
+  textClass: 'text-slate-700',
+  iconClass: 'text-slate-400',
+  label: null,
+};
+
+function getDueDateMeta(dueDate: string, status: TaskDetail['status']): DueDateMeta {
+  if (status === 'COMPLETED') {
+    return DEFAULT_DUE_DATE_META;
+  }
+  const todayKst = getTodayKstDateOnly();
+  if (isPastDueDate(dueDate, todayKst)) {
+    return { textClass: 'font-medium text-red-600', iconClass: 'text-red-500', label: '마감 초과' };
+  }
+  if (dueDate === todayKst) {
+    return { textClass: 'font-medium text-orange-600', iconClass: 'text-orange-500', label: '오늘 마감' };
+  }
+  return DEFAULT_DUE_DATE_META;
+}
+
 export function TaskCard({
   task,
   currentUser,
@@ -49,6 +78,7 @@ export function TaskCard({
   const showFooter = showStatusButton || isAdmin;
   const hasMemo = task.memo !== null && task.memo.trim().length > 0;
   const hasTimeRecord = task.status === 'IN_PROGRESS' || task.status === 'COMPLETED';
+  const dueDateMeta = getDueDateMeta(task.dueDate, task.status);
   const showStaleBanner = actionState.loadError !== null;
   const showActionError = actionState.actionError !== null;
   const showRefreshButton = actionState.needsRefresh || actionState.isStale;
@@ -58,7 +88,7 @@ export function TaskCard({
   return (
     <article
       aria-label={task.title}
-      className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs"
+      className="flex h-full min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs"
     >
       <div className="min-w-0 space-y-3">
         <div className="flex items-start justify-between gap-2.5">
@@ -76,26 +106,36 @@ export function TaskCard({
             </dt>
             <dd className="break-words font-medium text-slate-700 [overflow-wrap:anywhere]">{task.assigneeName}</dd>
           </div>
-          <div className="inline-flex items-center gap-1.5">
-            <dt className="inline-flex items-center text-slate-400">
+          <div className="inline-flex min-w-0 items-center gap-1.5">
+            <dt className={cn('inline-flex items-center', dueDateMeta.iconClass)}>
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">마감일</span>
             </dt>
-            <dd className="whitespace-nowrap tabular-nums text-slate-700">{task.dueDate}</dd>
+            <dd className={cn('flex flex-wrap items-center gap-x-1 tabular-nums', dueDateMeta.textClass)}>
+              <span className="whitespace-nowrap">{task.dueDate}</span>
+              {dueDateMeta.label && <span className="whitespace-nowrap">{dueDateMeta.label}</span>}
+            </dd>
           </div>
         </dl>
 
-        {hasMemo && (
+        {hasMemo ? (
           <div
             data-testid="task-memo-box"
             tabIndex={0}
             role="region"
             aria-label={`${task.title} 메모`}
-            className="h-[96px] overflow-x-hidden overflow-y-auto rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 md:h-[120px]"
+            className="h-[80px] overflow-x-hidden overflow-y-auto rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 md:h-[96px]"
           >
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 [overflow-wrap:anywhere]">
               {task.memo}
             </p>
+          </div>
+        ) : (
+          <div
+            data-testid="task-memo-box"
+            className="flex h-[80px] items-center justify-center rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 md:h-[96px]"
+          >
+            <p className="text-sm text-slate-400">{EMPTY_MEMO_MESSAGE}</p>
           </div>
         )}
 
@@ -216,4 +256,3 @@ export function TaskCard({
     </article>
   );
 }
-

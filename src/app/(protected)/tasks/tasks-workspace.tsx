@@ -15,6 +15,8 @@ import { extractTaskDetail } from './task-detail-guard';
 import { TaskFilter } from './task-filter';
 import { TaskFormDialog } from './task-form-dialog';
 import { TaskList } from './task-list';
+import { sortTasks } from './task-sort';
+import { TaskStatusFilter, type TaskStatusCounts, type TaskStatusFilterValue } from './task-status-filter';
 import { useTaskCardActions } from './use-task-card-actions';
 import { useTaskList } from './use-task-list';
 
@@ -70,6 +72,7 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     removeTask,
   } = useTaskList(assigneeId);
 
+  const [statusFilter, setStatusFilter] = useState<TaskStatusFilterValue>('ALL');
   const [formState, setFormState] = useState<TaskFormState>(CLOSED_FORM_STATE);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTaskTarget | null>(null);
 
@@ -81,6 +84,19 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     () => ({ id: currentUser.id, role: currentUser.role }),
     [currentUser.id, currentUser.role],
   );
+
+  const statusCounts = useMemo<TaskStatusCounts>(() => {
+    const counts: TaskStatusCounts = { ALL: tasks.length, PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0 };
+    for (const task of tasks) {
+      counts[task.status] += 1;
+    }
+    return counts;
+  }, [tasks]);
+
+  const filteredTasks = useMemo(() => {
+    const filtered = statusFilter === 'ALL' ? tasks : tasks.filter((task) => task.status === statusFilter);
+    return sortTasks(filtered, statusFilter);
+  }, [statusFilter, tasks]);
 
   const refreshTasksWithWarning = useCallback(
     async (options?: { silent?: boolean }): Promise<void> => {
@@ -237,11 +253,13 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         )}
       </header>
 
+      <TaskStatusFilter selectedStatus={statusFilter} counts={statusCounts} onChange={setStatusFilter} />
+
       <TaskList
-        tasks={tasks}
+        tasks={filteredTasks}
         isLoading={isLoading}
         error={error}
-        isFiltered={assigneeId.trim().length > 0}
+        isFiltered={assigneeId.trim().length > 0 || statusFilter !== 'ALL'}
         currentUser={cardCurrentUser}
         cardStates={cardStates}
         onRetry={handleRetryTasks}
