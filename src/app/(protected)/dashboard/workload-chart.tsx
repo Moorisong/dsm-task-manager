@@ -1,64 +1,111 @@
-import Link from 'next/link';
-
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/web/ui/card';
-import { ROUTE_PATHS } from '@/lib/constants/ui.constants';
 import { cn } from '@/lib/utils';
-import type { AssigneeWorkload } from '@/shared/dashboard/dashboard.types';
+import type { DashboardTotals } from '@/shared/dashboard/dashboard.types';
 
 export interface WorkloadChartProps {
-  assignees: AssigneeWorkload[];
+  totals: DashboardTotals;
 }
 
-function buildAssigneeTasksHref(assigneeId: string): string {
-  return `${ROUTE_PATHS.TASKS}?assigneeId=${encodeURIComponent(assigneeId)}`;
+interface StatusSegmentMeta {
+  key: 'completed' | 'inProgress' | 'pending';
+  label: string;
+  barClass: string;
+  dotClass: string;
+  textClass: string;
 }
 
-export function WorkloadChart({ assignees }: WorkloadChartProps) {
-  const maxRemaining = Math.max(...assignees.map((item) => item.remaining), 1);
+const STATUS_SEGMENTS: readonly StatusSegmentMeta[] = [
+  {
+    key: 'completed',
+    label: '완료',
+    barClass: 'bg-emerald-600',
+    dotClass: 'bg-emerald-600',
+    textClass: 'text-emerald-700',
+  },
+  {
+    key: 'inProgress',
+    label: '진행중',
+    barClass: 'bg-blue-600',
+    dotClass: 'bg-blue-600',
+    textClass: 'text-blue-700',
+  },
+  {
+    key: 'pending',
+    label: '미진행',
+    barClass: 'bg-slate-400',
+    dotClass: 'bg-slate-400',
+    textClass: 'text-slate-700',
+  },
+];
+
+function formatPercent(count: number, total: number): number {
+  if (total <= 0) {
+    return 0;
+  }
+  return Math.round((count / total) * 1000) / 10;
+}
+
+export function WorkloadChart({ totals }: WorkloadChartProps) {
+  const hasTasks = totals.total > 0;
+  const completionRate = formatPercent(totals.completed, totals.total);
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>담당자별 남은 업무</CardTitle>
-        <p className="text-xs text-slate-500">미진행과 진행중 업무를 합산한 남은 업무 기준입니다.</p>
+      <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <CardTitle>전체 업무 진행 현황</CardTitle>
+          <p className="text-xs text-slate-500">전체 업무 기준 상태별 비율입니다.</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-medium text-slate-500">전체 완료율</p>
+          <p className="text-2xl font-bold tracking-tight tabular-nums text-emerald-700">{completionRate}%</p>
+        </div>
       </CardHeader>
-      <CardContent>
-        {assignees.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">표시할 담당자가 없습니다.</p>
-        ) : (
-          <ul className="space-y-3" aria-label="담당자별 남은 업무 막대그래프">
-            {assignees.map((item) => {
-              const widthPercent = (item.remaining / maxRemaining) * 100;
+      <CardContent className="space-y-4">
+        {hasTasks ? (
+          <div
+            role="img"
+            aria-label={`전체 업무 진행 현황: 완료 ${formatPercent(totals.completed, totals.total)}%, 진행중 ${formatPercent(totals.inProgress, totals.total)}%, 미진행 ${formatPercent(totals.pending, totals.total)}%`}
+            className="flex h-4 w-full overflow-hidden rounded-full bg-slate-100"
+          >
+            {STATUS_SEGMENTS.map((segment) => {
+              const count = totals[segment.key];
+              if (count <= 0) {
+                return null;
+              }
+              const widthPercent = (count / totals.total) * 100;
 
               return (
-                <li key={item.assigneeId} className="grid grid-cols-[5.5rem_1fr_3.5rem] items-center gap-3 sm:gap-4">
-                  <Link
-                    href={buildAssigneeTasksHref(item.assigneeId)}
-                    className={cn(
-                      'truncate rounded-sm text-sm font-medium text-slate-800 transition-colors',
-                      'hover:text-blue-700 hover:underline focus-visible:outline-none',
-                      'focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1',
-                    )}
-                    title={`${item.assigneeName} 업무 목록 보기`}
-                  >
-                    {item.assigneeName}
-                  </Link>
-
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                    <div
-                      className="h-full rounded-full bg-blue-600 transition-[width] duration-300"
-                      style={{ width: `${widthPercent}%` }}
-                    />
-                  </div>
-
-                  <span className="text-right text-sm font-semibold text-slate-900 tabular-nums">
-                    {item.remaining}건
-                  </span>
-                </li>
+                <div
+                  key={segment.key}
+                  className={cn('h-full transition-[width] duration-300', segment.barClass)}
+                  style={{ width: `${widthPercent}%` }}
+                />
               );
             })}
-          </ul>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="h-4 w-full rounded-full bg-slate-100" aria-hidden="true" />
+            <p className="text-xs text-slate-500">등록된 업무가 없어 진행 현황을 표시할 수 없습니다.</p>
+          </div>
         )}
+
+        <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" aria-label="상태별 비율 범례">
+          {STATUS_SEGMENTS.map((segment) => {
+            const count = totals[segment.key];
+            const percent = formatPercent(count, totals.total);
+
+            return (
+              <li key={segment.key} className="inline-flex items-center gap-2">
+                <span className={cn('h-2.5 w-2.5 rounded-full', segment.dotClass)} aria-hidden="true" />
+                <span className="font-medium text-slate-700">{segment.label}</span>
+                <span className={cn('tabular-nums font-semibold', segment.textClass)}>{percent}%</span>
+                <span className="tabular-nums text-xs text-slate-500">({count}건)</span>
+              </li>
+            );
+          })}
+        </ul>
       </CardContent>
     </Card>
   );

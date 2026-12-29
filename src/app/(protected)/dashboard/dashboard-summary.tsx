@@ -43,18 +43,11 @@ const SUMMARY_CARD_META: readonly SummaryCardMeta[] = [
     labelClass: 'text-emerald-700',
     valueClass: 'text-emerald-900',
   },
-  {
-    key: 'remaining',
-    label: '남은 업무',
-    cardClass: 'border-blue-300 bg-blue-50',
-    labelClass: 'text-blue-800',
-    valueClass: 'text-blue-700',
-  },
 ];
 
 export function DashboardSummary({ totals }: DashboardSummaryProps) {
   return (
-    <section aria-label="전체 업무 요약" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <section aria-label="전체 업무 요약" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {SUMMARY_CARD_META.map((meta) => (
         <Card key={meta.key} className={cn('shadow-xs', meta.cardClass)}>
           <CardContent className="p-4">

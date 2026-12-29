@@ -63,8 +63,8 @@ function isDashboardResponse(value: unknown): value is DashboardResponse {
 function DashboardLoadingSkeleton() {
   return (
     <div role="status" aria-label="대시보드 불러오는 중" className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, index) => (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
           <Card key={index} className="p-4">
             <div className="h-4 w-16 animate-pulse rounded bg-slate-200" />
             <div className="mt-3 h-7 w-12 animate-pulse rounded bg-slate-200" />
@@ -220,7 +220,7 @@ export function DashboardView() {
       {data && (
         <div className="space-y-6">
           <DashboardSummary totals={data.totals} />
-          <WorkloadChart assignees={data.assignees} />
+          <WorkloadChart totals={data.totals} />
           <WorkloadTable assignees={data.assignees} />
         </div>
       )}
