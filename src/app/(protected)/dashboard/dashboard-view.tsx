@@ -2,63 +2,21 @@
 
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useToast } from '@/components/web/toast-provider';
 import { Button } from '@/components/web/ui/button';
 import { Card, CardContent } from '@/components/web/ui/card';
-import { isCanceledError, parseApiError } from '@/lib/api/api-error';
-import { apiClient } from '@/lib/api/axios-client';
-import {
-  AUTH_ERROR_MESSAGES,
-  LOGIN_SESSION_EXPIRED_PATH,
-  READ_TIMEOUT_MS,
-  ROUTE_PATHS,
-  TASK_MESSAGES,
-} from '@/lib/constants/ui.constants';
+import { LOGIN_SESSION_EXPIRED_PATH, TASK_MESSAGES } from '@/lib/constants/ui.constants';
 import { cn } from '@/lib/utils';
-import type { DashboardResponse } from '@/shared/dashboard/dashboard.types';
 
 import { DashboardSummary } from './dashboard-summary';
+import { useDashboardData } from './use-dashboard-data';
 import { WorkloadChart } from './workload-chart';
 import { WorkloadTable } from './workload-table';
 
-const DASHBOARD_API_PATH = '/api/dashboard';
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_FORBIDDEN = 403;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isDashboardTotals(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    typeof value.total === 'number' &&
-    typeof value.pending === 'number' &&
-    typeof value.inProgress === 'number' &&
-    typeof value.completed === 'number' &&
-    typeof value.remaining === 'number'
-  );
-}
-
-function isDashboardResponse(value: unknown): value is DashboardResponse {
-  if (!isRecord(value) || !isDashboardTotals(value.totals) || !Array.isArray(value.assignees)) {
-    return false;
-  }
-
-  return value.assignees.every((item) => {
-    if (!isRecord(item)) {
-      return false;
-    }
-
-    return typeof item.assigneeId === 'string' && typeof item.assigneeName === 'string' && isDashboardTotals(item);
-  });
-}
+const RELOGIN_LINK_CLASS =
+  'inline-flex h-8 items-center justify-center rounded-md bg-blue-600 px-3 text-xs font-medium ' +
+  'text-white transition-colors hover:bg-blue-700 focus-visible:outline-none ' +
+  'focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1';
 
 function DashboardLoadingSkeleton() {
   return (
@@ -84,74 +42,7 @@ function DashboardLoadingSkeleton() {
 }
 
 export function DashboardView() {
-  const router = useRouter();
-  const { error: showErrorToast } = useToast();
-  const [data, setData] = useState<DashboardResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isUnauthenticated, setIsUnauthenticated] = useState(false);
-
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  const fetchDashboard = useCallback(async () => {
-    abortControllerRef.current?.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setIsLoading(true);
-    setError(null);
-    setIsUnauthenticated(false);
-
-    try {
-      const response = await apiClient.get<unknown>(DASHBOARD_API_PATH, {
-        timeout: READ_TIMEOUT_MS,
-        signal: controller.signal,
-      });
-
-      if (controller.signal.aborted) {
-        return;
-      }
-
-      if (!isDashboardResponse(response.data)) {
-        throw new Error('대시보드 응답 형식이 올바르지 않습니다.');
-      }
-
-      setData(response.data);
-    } catch (err: unknown) {
-      if (isCanceledError(err) || controller.signal.aborted) {
-        return;
-      }
-
-      const normalized = parseApiError(err);
-
-      if (normalized.status === HTTP_FORBIDDEN) {
-        showErrorToast(AUTH_ERROR_MESSAGES.FORBIDDEN);
-        router.replace(ROUTE_PATHS.TASKS);
-        return;
-      }
-
-      if (normalized.status === HTTP_UNAUTHORIZED) {
-        setIsUnauthenticated(true);
-        setError(AUTH_ERROR_MESSAGES.SESSION_EXPIRED);
-        return;
-      }
-
-      setError(normalized.message);
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-        setIsLoading(false);
-      }
-    }
-  }, [router, showErrorToast]);
-
-  useEffect(() => {
-    void fetchDashboard();
-
-    return () => {
-      abortControllerRef.current?.abort();
-    };
-  }, [fetchDashboard]);
+  const { data, isLoading, error, isUnauthenticated, fetchDashboard } = useDashboardData();
 
   return (
     <div className="space-y-6">
@@ -183,14 +74,7 @@ export function DashboardView() {
             <p className="leading-snug">{error}</p>
           </div>
           {isUnauthenticated ? (
-            <Link
-              href={LOGIN_SESSION_EXPIRED_PATH}
-              className={
-                'inline-flex h-8 items-center justify-center rounded-md bg-blue-600 px-3 text-xs font-medium ' +
-                'text-white transition-colors hover:bg-blue-700 focus-visible:outline-none ' +
-                'focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1'
-              }
-            >
+            <Link href={LOGIN_SESSION_EXPIRED_PATH} className={RELOGIN_LINK_CLASS}>
               다시 로그인
             </Link>
           ) : (

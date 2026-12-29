@@ -16,7 +16,8 @@
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
 src/app/(protected)/tasks/
-├── task-form-dialog.tsx        # 'use client' TaskFormDialog (제출·오류·requestId·충돌/불확실성 상태 소유)
+├── task-form-dialog.tsx        # 'use client' TaskFormDialog (모달 레이아웃 및 하위 섹션 조합)
+├── use-task-form.ts            # 'use client' 폼 입력·제출 잠금·requestId·409 최신 조회(fetchLatest) 상태 훅
 ├── task-form-helpers.ts        # 폼 값·제출 상태 타입, 초기값 상수, Zod 이슈 매핑, 검증(validateTaskForm)·전송(submitTaskRequest)
 ├── task-form-fields.tsx        # 업무명·담당자(공용 Select)·마감일(min/만료 안내)·메모 입력 필드 및 재배정 안내 UI
 └── task-conflict-panel.tsx     # 409 시 최신 서버 내용 vs 현재 입력 비교·"최신 버전 기준으로 다시 제출 준비" 버튼
@@ -24,7 +25,7 @@ src/app/(protected)/tasks/
 
 ### 🛠️ 개발 단계
 1. **Props:** `{ open: boolean; mode: 'create' | 'edit'; initialTask: TaskDetail | null; users: UserSummary[]; onClose: () => void; onSaved: (saved: TaskDetail, reassigned?: { from: string; to: string }) => Promise<void> | void; onTaskMissing?: () => Promise<void> | void }`.
-2. **소유 상태:** `form: TaskFormValues`(`title`, `assigneeId`, `dueDate`, `memo`, `version`), `ui: TaskFormSubmitState`(`fieldErrors`, `submitError`, `isSubmitting`, `isCheckingLatest`, `conflictLatest`, `pendingRetryCheck`, `requiresLatestCheck`, `readyNotice`), `requestIdRef`(create용 `crypto.randomUUID()`), `latestAbortRef`.
+2. **소유 상태 (`useTaskForm`):** `form: TaskFormValues`(`title`, `assigneeId`, `dueDate`, `memo`, `version`), `ui: TaskFormSubmitState`(`fieldErrors`, `submitError`, `isSubmitting`, `isCheckingLatest`, `conflictLatest`, `pendingRetryCheck`, `requiresLatestCheck`, `readyNotice`), `requestIdRef`(create용 `crypto.randomUUID()`), `latestAbortRef`.
    - `open`이 true로 바뀔 때만 초기화(`mode === 'create'` → 빈 값 + 새 `requestId`; `mode === 'edit'` → `initialTask` 값 + `version`). **무관한 부모 리렌더링으로 입력값 초기화 금지.**
 3. **담당자 변경 미리보기:** `TaskFormFields`에서 `mode === 'edit' && assigneeId !== initialTask.assigneeId`이면 안내 문구 표시: `"담당자가 변경됩니다: {이전 이름} → {신규 이름}"`.
 4. **제출 흐름 (`handleSubmit`):**

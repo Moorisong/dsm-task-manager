@@ -4,9 +4,9 @@ import { Suspense } from 'react';
 import { LOGIN_SESSION_EXPIRED_PATH } from '@/lib/constants/ui.constants';
 import { getCurrentUser } from '@/server/users/current-user';
 
+import { ASSIGNEE_QUERY_KEY } from './task-route.constants';
 import { TasksWorkspace } from './tasks-workspace';
 
-const ASSIGNEE_QUERY_KEY = 'assigneeId';
 const LOADING_FALLBACK_TEXT = '업무 목록을 불러오는 중입니다...';
 
 interface TasksPageProps {

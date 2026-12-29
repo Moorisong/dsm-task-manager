@@ -9,9 +9,7 @@ import type { TaskDetail } from '@/shared/task/task.types';
 import type { UserSummary } from '@/shared/user/user.types';
 
 import { extractTaskDetails, isRecord } from './task-detail-guard';
-
-const TASKS_API_PATH = '/api/tasks';
-const USERS_API_PATH = '/api/users';
+import { TASKS_API_PATH, USERS_API_PATH } from './task-route.constants';
 
 export interface UseTaskListResult {
   tasks: TaskDetail[];

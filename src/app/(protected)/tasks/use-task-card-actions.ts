@@ -5,39 +5,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/web/toast-provider';
 import { isCanceledError, parseApiError } from '@/lib/api/api-error';
 import { apiClient } from '@/lib/api/axios-client';
-import {
-  AUTH_ERROR_MESSAGES,
-  READ_TIMEOUT_MS,
-  TASK_MESSAGES,
-  WRITE_TIMEOUT_MS,
-  type UiTaskActionStatus,
-} from '@/lib/constants/ui.constants';
-import { getNextStatus } from '@/shared/task/task-status';
+import { AUTH_ERROR_MESSAGES, READ_TIMEOUT_MS, TASK_MESSAGES, WRITE_TIMEOUT_MS } from '@/lib/constants/ui.constants';
 import type { NotificationResult, TaskDetail } from '@/shared/task/task.types';
 
+import {
+  IDLE_TASK_CARD_ACTION_STATE,
+  toActionStatus,
+  withCardStateEntry,
+  withoutCardStateEntry,
+  type TaskCardActionState,
+  type TaskCardStateMap,
+} from './task-card-meta';
 import { extractTaskDetail } from './task-detail-guard';
+import { buildTaskDetailApiPath } from './task-route.constants';
+
+export { IDLE_TASK_CARD_ACTION_STATE, type TaskCardActionState };
 
 const STATUS_STARTED_MSG = '업무 상태가 진행중으로 변경되었습니다.';
 const STATUS_COMPLETED_MSG = '업무가 완료되었습니다.';
 const INVALID_DETAIL_MSG = '업무 상세 정보를 불러오지 못했습니다.';
-
-export interface TaskCardActionState {
-  isUpdating: boolean;
-  isReloading: boolean;
-  isStale: boolean;
-  needsRefresh: boolean;
-  loadError: string | null;
-  actionError: string | null;
-}
-
-export const IDLE_TASK_CARD_ACTION_STATE: TaskCardActionState = {
-  isUpdating: false,
-  isReloading: false,
-  isStale: false,
-  needsRefresh: false,
-  loadError: null,
-  actionError: null,
-};
 
 export interface UseTaskCardActionsOptions {
   onTaskUpdated: (updated: TaskDetail) => void;
@@ -46,31 +32,11 @@ export interface UseTaskCardActionsOptions {
 }
 
 export interface UseTaskCardActionsResult {
-  cardStates: ReadonlyMap<string, TaskCardActionState>;
+  cardStates: TaskCardStateMap;
   handleStatusChange: (task: TaskDetail) => Promise<void>;
   reloadTask: (taskId: string, options?: { keepActionError?: boolean }) => Promise<void>;
   clearCardState: (taskId: string) => void;
   pruneCardStates: (validIds: ReadonlySet<string>) => void;
-}
-
-type StateMap = ReadonlyMap<string, TaskCardActionState>;
-
-function toActionStatus(status: TaskDetail['status']): UiTaskActionStatus | null {
-  const next = getNextStatus(status);
-  return next === 'IN_PROGRESS' || next === 'COMPLETED' ? next : null;
-}
-
-function withEntry(prev: StateMap, taskId: string, patch: Partial<TaskCardActionState>): StateMap {
-  const copy = new Map(prev);
-  copy.set(taskId, { ...(prev.get(taskId) ?? IDLE_TASK_CARD_ACTION_STATE), ...patch });
-  return copy;
-}
-
-function withoutEntry(prev: StateMap, taskId: string): StateMap {
-  if (!prev.has(taskId)) return prev;
-  const copy = new Map(prev);
-  copy.delete(taskId);
-  return copy;
 }
 
 export function useTaskCardActions({
@@ -79,9 +45,9 @@ export function useTaskCardActions({
   onTaskMissing,
 }: UseTaskCardActionsOptions): UseTaskCardActionsResult {
   const toast = useToast();
-  const [cardStates, setCardStates] = useState<StateMap>(() => new Map());
+  const [cardStates, setCardStates] = useState<TaskCardStateMap>(() => new Map());
 
-  const cardStatesRef = useRef<StateMap>(cardStates);
+  const cardStatesRef = useRef<TaskCardStateMap>(cardStates);
   cardStatesRef.current = cardStates;
   const updatingIdsRef = useRef<Set<string>>(new Set());
   const reloadAbortMapRef = useRef<Map<string, AbortController>>(new Map());
@@ -98,14 +64,14 @@ export function useTaskCardActions({
   }, []);
 
   const patchCard = useCallback((taskId: string, patch: Partial<TaskCardActionState>) => {
-    setCardStates((prev) => withEntry(prev, taskId, patch));
+    setCardStates((prev) => withCardStateEntry(prev, taskId, patch));
   }, []);
 
   const clearCardState = useCallback((taskId: string) => {
     reloadAbortMapRef.current.get(taskId)?.abort();
     reloadAbortMapRef.current.delete(taskId);
     reloadSeqMapRef.current.set(taskId, (reloadSeqMapRef.current.get(taskId) ?? 0) + 1);
-    setCardStates((prev) => withoutEntry(prev, taskId));
+    setCardStates((prev) => withoutCardStateEntry(prev, taskId));
   }, []);
 
   const pruneCardStates = useCallback((validIds: ReadonlySet<string>) => {
@@ -158,7 +124,7 @@ export function useTaskCardActions({
       const isCurrent = () => !controller.signal.aborted && reloadSeqMapRef.current.get(taskId) === seq;
 
       try {
-        const res = await apiClient.get<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+        const res = await apiClient.get<unknown>(buildTaskDetailApiPath(taskId), {
           timeout: READ_TIMEOUT_MS,
           signal: controller.signal,
         });
@@ -173,8 +139,13 @@ export function useTaskCardActions({
         callbacksRef.current.onTaskUpdated(fetched);
         setCardStates((prev) =>
           keepActionError
-            ? withEntry(prev, taskId, { isReloading: false, isStale: false, needsRefresh: false, loadError: null })
-            : withoutEntry(prev, taskId),
+            ? withCardStateEntry(prev, taskId, {
+                isReloading: false,
+                isStale: false,
+                needsRefresh: false,
+                loadError: null,
+              })
+            : withoutCardStateEntry(prev, taskId),
         );
       } catch (err: unknown) {
         if (isCanceledError(err) || !isCurrent()) return;
@@ -190,7 +161,7 @@ export function useTaskCardActions({
         if (isCurrent()) {
           reloadAbortMapRef.current.delete(taskId);
           setCardStates((prev) =>
-            prev.get(taskId)?.isReloading ? withEntry(prev, taskId, { isReloading: false }) : prev,
+            prev.get(taskId)?.isReloading ? withCardStateEntry(prev, taskId, { isReloading: false }) : prev,
           );
         }
       }
@@ -214,13 +185,13 @@ export function useTaskCardActions({
 
       try {
         const res = await apiClient.patch<{ task: TaskDetail; notification: NotificationResult }>(
-          `/api/tasks/${encodeURIComponent(taskId)}/status`,
+          `${buildTaskDetailApiPath(taskId)}/status`,
           { status: nextStatus, version: task.version },
           { timeout: WRITE_TIMEOUT_MS },
         );
 
         callbacksRef.current.onTaskUpdated(res.data.task);
-        setCardStates((prev) => withoutEntry(prev, taskId));
+        setCardStates((prev) => withoutCardStateEntry(prev, taskId));
 
         if (res.data.notification === 'failed') {
           toast.warning(TASK_MESSAGES.NOTIFICATION_FAILED);
@@ -250,7 +221,9 @@ export function useTaskCardActions({
         patchCard(taskId, { actionError: msg, isStale: true, needsRefresh: true });
       } finally {
         updatingIdsRef.current.delete(taskId);
-        setCardStates((prev) => (prev.get(taskId)?.isUpdating ? withEntry(prev, taskId, { isUpdating: false }) : prev));
+        setCardStates((prev) =>
+          prev.get(taskId)?.isUpdating ? withCardStateEntry(prev, taskId, { isUpdating: false }) : prev,
+        );
       }
     },
     [notifyTaskMissing, patchCard, reloadTask, toast],

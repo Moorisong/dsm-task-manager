@@ -18,17 +18,19 @@
 ```text
 src/app/(protected)/dashboard/
 ├── page.tsx                    # Server Component: role !== 'ADMIN' → redirect('/tasks'), DashboardView 렌더
-├── dashboard-view.tsx          # 'use client' 컨테이너 (집계 결과·로딩·오류·재시도 소유)
-├── dashboard-summary.tsx       # DashboardSummary (5개 요약 카드)
-├── workload-chart.tsx          # WorkloadChart (CSS 가로 막대그래프)
-└── workload-table.tsx          # WorkloadTable (담당자별 동일 지표 상세 표 + 링크)
+├── dashboard-view.tsx          # 'use client' 화면 조합 컨테이너 (헤더·스켈레톤·오류 배너·요약/차트/표 조합)
+├── use-dashboard-data.ts       # 'use client' GET /api/dashboard 비동기 조회·취소·401/403 분기 훅
+├── dashboard-guard.ts          # isDashboardResponse 런타임 응답 DTO 타입 가드
+├── dashboard-summary.tsx       # DashboardSummary (요약 카드)
+├── workload-chart.tsx          # WorkloadChart (CSS 진행 현황 그래프)
+└── workload-table.tsx          # WorkloadTable (담당자별 지표 상세 표 + 정렬 + 링크)
 ```
 
 ### 🛠️ 개발 단계
 1. **page.tsx:** `getCurrentUser()` → 없으면 `/login`, `role !== 'ADMIN'`이면 `redirect('/tasks')`.
-2. **dashboard-view.tsx:**
-   - 마운트 시 `GET /api/dashboard` (`timeout: READ_TIMEOUT_MS`, `AbortController`).
-   - 상태: `data: DashboardResponse | null`, `isLoading`, `error`.
+2. **dashboard-view.tsx 및 use-dashboard-data.ts (`dashboard-guard.ts`):**
+   - `useDashboardData`에서 마운트 시 `GET /api/dashboard` (`timeout: READ_TIMEOUT_MS`, `AbortController`) 호출 후 `isDashboardResponse`로 런타임 응답을 검증한다.
+   - 상태: `data: DashboardResponse | null`, `isLoading`, `error`, `isUnauthenticated`.
    - 상단에 기준 문구 고정 표시: **"현재 담당자 기준으로 집계됩니다."** + 수동 "새로고침" 버튼.
    - 로딩·실패(재시도 버튼)·정상(요약 카드 + 막대그래프 + 상세 표) 분기.
    - `403`이면 안내 후 `/tasks` 이동, `401`이면 재로그인 안내.

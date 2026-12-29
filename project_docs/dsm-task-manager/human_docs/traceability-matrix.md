@@ -25,11 +25,11 @@ project_docs/dsm-task-manager/
     ├── frontend/
     │   ├── web-common-agent.md      # 레이아웃·공통 헤더·Axios·오류 변환·포맷 유틸·디자인 토큰
     │   ├── auth-ui-agent.md         # /, /login, 보호 라우팅, 세션 만료 안내
-    │   ├── task-list-agent.md       # /tasks, useTaskList, TaskList, TaskMobileList, TaskFilter
-    │   ├── task-detail-agent.md     # useTaskDetail, TaskDetailPanel (펼침형), 상태 변경
-    │   ├── task-form-agent.md       # TaskFormDialog, helpers, fields, conflict-panel
+    │   ├── task-list-agent.md       # /tasks, TasksWorkspace, useTaskList, useTaskDialogs, TaskList, TaskFilter
+    │   ├── task-detail-agent.md     # TaskCard, task-card-meta, task-card-sections, useTaskCardActions
+    │   ├── task-form-agent.md       # TaskFormDialog, useTaskForm, helpers, fields, conflict-panel
     │   ├── task-delete-agent.md     # DeleteTaskDialog
-    │   └── dashboard-ui-agent.md    # /dashboard, DashboardSummary, WorkloadChart, WorkloadTable
+    │   └── dashboard-ui-agent.md    # /dashboard, DashboardView, useDashboardData, dashboard-guard, Summary/Chart/Table
     ├── backend/
     │   ├── db-agent.md              # Prisma 스키마·SQL 마이그레이션·seed·DB 클라이언트
     │   ├── api-common-agent.md      # 공유 계약(DTO·오류 코드)·Route Handler 공통·Origin·로깅

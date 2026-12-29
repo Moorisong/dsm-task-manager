@@ -62,6 +62,10 @@ const STATUS_FILTER_ITEMS: readonly StatusFilterItemMeta[] = [
   },
 ];
 
+const COUNT_BADGE_BASE_CLASS =
+  'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 ' +
+  'text-[11px] font-semibold leading-none tabular-nums';
+
 export function TaskStatusFilter({ selectedStatus, counts, onChange }: TaskStatusFilterProps) {
   return (
     <div role="group" aria-label="상태별 업무 필터" className="flex flex-wrap items-center gap-2">
@@ -82,12 +86,7 @@ export function TaskStatusFilter({ selectedStatus, counts, onChange }: TaskStatu
             )}
           >
             <span>{item.label}</span>
-            <span
-              className={cn(
-                'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
-                isSelected ? item.activeCountClass : item.inactiveCountClass,
-              )}
-            >
+            <span className={cn(COUNT_BADGE_BASE_CLASS, isSelected ? item.activeCountClass : item.inactiveCountClass)}>
               {count}
             </span>
           </button>

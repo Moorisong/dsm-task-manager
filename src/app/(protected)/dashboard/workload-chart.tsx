@@ -48,6 +48,10 @@ function formatPercent(count: number, total: number): number {
 export function WorkloadChart({ totals }: WorkloadChartProps) {
   const hasTasks = totals.total > 0;
   const completionRate = formatPercent(totals.completed, totals.total);
+  const inProgressRate = formatPercent(totals.inProgress, totals.total);
+  const pendingRate = formatPercent(totals.pending, totals.total);
+  const progressAriaLabel =
+    `전체 업무 진행 현황: 완료 ${completionRate}%, ` + `진행중 ${inProgressRate}%, 미진행 ${pendingRate}%`;
 
   return (
     <Card>
@@ -65,7 +69,7 @@ export function WorkloadChart({ totals }: WorkloadChartProps) {
         {hasTasks ? (
           <div
             role="img"
-            aria-label={`전체 업무 진행 현황: 완료 ${formatPercent(totals.completed, totals.total)}%, 진행중 ${formatPercent(totals.inProgress, totals.total)}%, 미진행 ${formatPercent(totals.pending, totals.total)}%`}
+            aria-label={progressAriaLabel}
             className="flex h-4 w-full overflow-hidden rounded-full bg-slate-100"
           >
             {STATUS_SEGMENTS.map((segment) => {

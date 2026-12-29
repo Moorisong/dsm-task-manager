@@ -17,6 +17,8 @@
 ```text
 src/app/(protected)/tasks/
 ├── use-task-card-actions.ts    # 'use client' 카드 ID별 상태 변경·단건 재조회·불확실성 방어 훅
+├── task-card-meta.ts           # 카드 액션 상태 타입·불변 맵 헬퍼·다음 상태(toActionStatus)·마감일 메타(getDueDateMeta)
+├── task-card-sections.tsx      # 'use client' 카드 내 시간 기록 블록(TaskTimeRecordSection)·경고 배너(TaskCardAlertsSection)
 └── task-card.tsx               # 'use client' 콤팩트 업무 카드 순수 표현 컴포넌트
 ```
 

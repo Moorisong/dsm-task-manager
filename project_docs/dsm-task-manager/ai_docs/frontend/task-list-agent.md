@@ -16,19 +16,23 @@
 ```text
 src/app/(protected)/tasks/
 ├── page.tsx                  # Server Component: currentUser + searchParams.assigneeId 전달
-├── tasks-workspace.tsx       # 'use client' 조합 컨테이너 (필터, 모달 열림, 카드 액션 연결)
+├── tasks-workspace.tsx       # 'use client' 조합 컨테이너 (필터·목록·모달·카드 액션 조합)
+├── task-route.constants.ts   # 라우트 공유 상수(ASSIGNEE_QUERY_KEY, TASKS_API_PATH, USERS_API_PATH) 및 상세 API 경로 빌더
 ├── use-task-list.ts          # TaskDetail[]/사용자 비동기 조회 훅 (silent 갱신·replaceTask/removeTask)
+├── use-task-dialogs.ts       # 등록·수정(최신 단건 사전 조회·취소/순번 방어)·삭제 모달 열림 상태 및 포커스 복원 훅
 ├── task-detail-guard.ts      # isRecord, isTaskStatus, isTaskDetail, extractTaskDetail(s) 공용 가드
 ├── task-filter.tsx           # TaskFilter (담당자 선택 select, URL 쿼리 이동 Callback)
+├── task-status-filter.tsx    # TaskStatusFilter (상태별 카운트 칩 필터)
+├── task-sort.ts              # 등록일 최신순(createdAt desc → id asc) 정렬 순수 함수
 └── task-list.tsx             # TaskList (PC 2열 / 모바일 1열 반응형 카드 그리드 + 로딩/오류/빈 상태)
 ```
 
 ### 🛠️ 개발 단계
-1. **tasks-workspace.tsx 소유 상태:**
+1. **tasks-workspace.tsx 및 use-task-dialogs.ts 소유 상태:**
    - 조회 훅: `useTaskList(assigneeId)` → `{ tasks: TaskDetail[], users, isLoading, error, isUsersLoading, usersError, refetchTasks, refetchUsers, replaceTask, removeTask }`.
-   - 필터: URL `searchParams.get('assigneeId') ?? ''`를 **단일 진실 공급원**으로 사용.
+   - 필터: URL `searchParams.get('assigneeId') ?? ''`를 **단일 진실 공급원**으로 사용하며, 클라이언트 상태 필터(`statusFilter`)와 `sortTasks`로 표시 목록을 계산한다.
    - 카드 상태 변경·복구 훅: `useTaskCardActions({ onTaskUpdated: replaceTask, onAfterTaskMutated: handleSilentRefresh, onTaskMissing: handleTaskMissing })`.
-   - 모달 제어: `formState: { open, mode, task: TaskDetail | null }`, `deleteTarget: { id, title, version } | null`.
+   - 모달·포커스 훅(`useTaskDialogs`): `formState: { open, mode, task: TaskDetail | null }`, `deleteTarget: { id, title, version } | null`, 모달 열기 전 트리거 포커스 캡처 및 닫기 후 복원, 수정 진입 시 최신 단건 조회(`AbortController` + 순번 방어).
    - 목록 갱신 후 존재하지 않는 카드 ID의 stale/error 상태는 `pruneCardStates`로 정리한다.
 2. **비동기 조회 및 `silent` 갱신 (`use-task-list.ts`):**
    - `AbortController` + `taskRequestSeqRef`로 취소 및 응답 역전 방어.

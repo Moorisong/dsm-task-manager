@@ -24,11 +24,11 @@
 | :-- | :-- | :-- | :-- |
 | 공통 헤더 | `AppHeader` | 메뉴, 사용자 표시, 로그아웃 | 로그아웃 요청 상태 |
 | 로그인 폼 | `LoginForm` | 인증 입력 및 오류 표시 | 입력값, 제출 상태 |
-| 업무 목록 | `TaskList`, `TaskFilter` | 목록 조회(`useTaskList`, `GET /api/tasks` → `TaskDetail[]`로 N+1 방지), 담당자 필터, 응답 검증(`task-detail-guard.ts`) | 조회 결과(`TaskDetail[]`), 필터 |
-| 업무 카드·상태 | `TaskCard`, `useTaskCardActions` | 콤팩트 카드 표현(고정 높이 메모 스크롤·빈 메모 생략), 카드별 상태 변경·단건 재조회 격리 | 카드 ID별 `isUpdating`, `isReloading`, `isStale`, `needsRefresh`, `loadError`, `actionError` |
-| 등록·수정 폼 | `TaskFormDialog` | 공통 입력 폼·검증·충돌 비교(`task-form-helpers.ts`, `task-form-fields.tsx`, `task-conflict-panel.tsx`) | 입력값, 오류, 저장·최신 확인 필요 상태 |
+| 업무 목록 | `TasksWorkspace`, `TaskList`, `TaskFilter`, `TaskStatusFilter` | 목록 조회(`useTaskList`, `GET /api/tasks` → `TaskDetail[]`로 N+1 방지), 담당자·상태 필터, 모달·포커스 제어(`useTaskDialogs`), 응답 검증(`task-detail-guard.ts`) | 조회 결과(`TaskDetail[]`), 필터, 모달 열림 상태 |
+| 업무 카드·상태 | `TaskCard`, `useTaskCardActions` | 콤팩트 카드 표현(`task-card-meta.ts`, `task-card-sections.tsx`), 카드별 상태 변경·단건 재조회 격리 | 카드 ID별 `isUpdating`, `isReloading`, `isStale`, `needsRefresh`, `loadError`, `actionError` |
+| 등록·수정 폼 | `TaskFormDialog`, `useTaskForm` | 공통 입력 폼·제출 상태 머신·검증·충돌 비교(`use-task-form.ts`, `task-form-helpers.ts`, `task-form-fields.tsx`, `task-conflict-panel.tsx`) | 입력값, 오류, 저장·최신 확인 필요 상태 |
 | 삭제 팝업 | `DeleteTaskDialog` | 삭제 확인 및 실행 | 삭제 요청 상태 |
-| 대시보드 | `DashboardSummary`, `WorkloadChart`, `WorkloadTable` | 집계 카드, 그래프, 상세 표 | 집계 결과, 조회 상태 |
+| 대시보드 | `DashboardView`, `DashboardSummary`, `WorkloadChart`, `WorkloadTable` | 집계 조회(`useDashboardData`, `dashboard-guard.ts`), 집계 카드, 그래프, 상세 표 | 집계 결과, 조회 상태 |
 
 페이지는 기능 조합을 담당하며 실제 공유되는 UI만 공통화한다. 컴포넌트 간에는 Props와 Callback으로 연동하고 다른 기능의 내부 상태나 DOM에 직접 접근하지 않는다. 빈 래퍼 컴포넌트는 만들지 않는다. 페이지 전용 컴포넌트는 해당 라우트 내부, 실제 공통 UI는 `components/web`에 배치한다.
 
