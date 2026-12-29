@@ -1,0 +1,11 @@
+export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
+export const LOGIN_MAX_FAILURES = 5;
+export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+export const LOGIN_BLOCK_MS = 15 * 60 * 1000;
+export const BCRYPT_COST = 10;
+export const CLIENT_IP_HEADER = 'x-real-ip';
+export const UNKNOWN_CLIENT_IP = 'unknown';
+export const LOGIN_CALLBACK_PATH = '/api/auth/callback/credentials';
+export const GENERIC_LOGIN_ERROR = '아이디 또는 비밀번호를 확인해 주세요.';
+export const RATE_LIMITED_MESSAGE = '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+export const RATE_LIMITED_CODE = 'rate_limited';
