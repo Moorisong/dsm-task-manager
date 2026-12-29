@@ -79,10 +79,10 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // N+1 차단 검증
       expect(detailRequests).toHaveLength(0);
 
-      // 빈 메모 영역 생략 및 긴 메모 내부 스크롤 가능 확인
+      // 빈 메모 안내 문구 표시 및 긴 메모 내부 스크롤 가능 확인
       await expect(shortCard.getByTestId('task-memo-box')).toBeVisible();
       await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
-      await expect(emptyCard.getByTestId('task-memo-box')).toHaveCount(0);
+      await expect(emptyCard.getByTestId('task-memo-box')).toContainText('등록된 메모가 없습니다.');
 
       const longMemoScrollablePc = await longCard.getByTestId('task-memo-box').evaluate((el) => {
         return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1;
