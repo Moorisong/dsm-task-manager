@@ -162,7 +162,7 @@ project_docs/dsm-task-manager/
 | :-- | :-- | :-- |
 | DSM 전용 서브도메인 | **확정:** `https://dsm-task.harooo.co.kr` (README 공개 URL) | 최초 배포 완료 |
 | 내부 포트 3100(앱)·5433(DB) | **확정:** 앱 `127.0.0.1:3100` (PM2/Nginx 템플릿), DB `127.0.0.1:5433` (기존 운영 QA 기록) | 배포 구성 확인 |
-| 일반 사용자 제출용 계정 수·아이디 | **확정:** `admin`(관리자, `ADMIN`), `user1~user7`(디자이너A~디자이너G, `USER`) — 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리 | 완료 (`prisma/seed-accounts.ts`) |
+| 일반 사용자 제출용 계정 수·아이디 | **확정:** `admin`(관리자, `ADMIN`), `user1~user7`(담당자 1~담당자 7, `USER`) — 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리 | 완료 (`prisma/seed-accounts.ts`) |
 | 경과 시간 표시의 0 단위 생략 여부 | **확정:** 60초 미만 `'1분 미만'`, 이상은 일·시간·분 조합에서 0인 단위 생략(예: `1일 3분`, `2시간`, `45분`) | 완료 (`src/shared/time/format.ts`, U03) |
 | 별도 저장소 백업 복사 여부 | 운영 전 확인 | 운영 전 |
 | main 클러스터 제거 | 별도 승인 후 독립 작업 | 범위 밖 |
