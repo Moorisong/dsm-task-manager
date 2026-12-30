@@ -1,9 +1,9 @@
 /**
  * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·메모 스크롤 정책)
  * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단),
- *           짧은·긴·빈 메모 카드 표시 정책(고정 높이 영역, 빈 메모 안내 문구 표시, 긴 메모 내부 스크롤 가능),
+ *           짧은·긴·빈 메모 카드 표시 정책(기본 2줄 미리보기, 빈 메모 한 줄, 펼치기·접기 및 내부 스크롤),
  *           모바일(390×844) 및 PC(1280×800) 뷰포트에서 가로 스크롤 없음.
- * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 메모 스크롤 정책이 정확히 동작한다.
+ * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 메모 펼치기·접기와 정렬 선택이 정확히 동작한다.
  */
 import { expect, test, type Request } from '@playwright/test';
 import { TaskStatus } from '@prisma/client';
@@ -81,15 +81,33 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // N+1 차단 검증
       expect(detailRequests).toHaveLength(0);
 
-      // 빈 메모 안내 문구 표시 및 긴 메모 내부 스크롤 가능 확인
+      // 빈 메모는 한 줄, 긴 메모는 기본 접힘 후 펼쳐서 스크롤할 수 있다.
       await expect(shortCard.getByTestId('task-memo-box')).toBeVisible();
       await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
       await expect(emptyCard.getByTestId('task-memo-box')).toContainText('등록된 메모가 없습니다.');
+
+      const toggle = longCard.getByRole('button', { name: '펼치기' });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(emptyCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
+      const collapsedHeight = await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight);
+      expect(collapsedHeight).toBeLessThanOrEqual(40);
+      await toggle.click();
+      await expect(longCard.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true');
+      await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveAttribute('aria-expanded', 'false');
 
       const longMemoScrollablePc = await longCard.getByTestId('task-memo-box').evaluate((el) => {
         return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1;
       });
       expect(longMemoScrollablePc).toBe(true);
+      await longCard.getByRole('button', { name: '접기' }).click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      // 기본 마감일 정렬과 등록일 최신순 전환을 확인한다.
+      await expect(page.getByLabel('정렬')).toHaveValue('dueDate');
+      await expect(page.locator('article').first()).toContainText(fixtures.tasks.pendingForB.title);
+      await page.getByLabel('정렬').selectOption('createdAt');
+      await expect(page.getByLabel('정렬')).toHaveValue('createdAt');
+      await page.getByLabel('정렬').selectOption('dueDate');
 
       const pcNoOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -99,6 +117,8 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // 모바일(390×844) 뷰포트 검증
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(longCard).toBeVisible();
+      await toggle.click();
+      await expect(longCard.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true');
 
       const mobileNoOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

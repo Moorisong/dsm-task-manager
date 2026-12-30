@@ -1,7 +1,7 @@
 /**
  * 시나리오 ID: E03 (대시보드)
  * 검증 내용: 관리자 대시보드 4개 요약 지표(전체·미진행·진행중·완료)·전체 업무 진행 현황(완료율·상태별 범례)·
- *           담당자별 업무 현황 표(기본 정렬: 남은 업무 많은 순, 동일 건수 가나다순 / 정렬 기준·방향 변경)·
+ *           요약 카드 클릭 시 상태 필터 이동·담당자별 업무 현황 표(기본 정렬: 남은 업무 많은 순, 동일 건수 가나다순 / 정렬 기준·방향 변경)·
  *           '현재 담당자 기준으로 집계됩니다.' 문구 → 담당자 클릭 시 /tasks?assigneeId= 이동 및 필터 일치
  *           → 재배정/삭제 후 대시보드 재조회 집계 변화 검증.
  * 예상 결과: 집계 수치가 현재 담당자 및 미삭제 업무 기준으로 정확히 반영된다.
@@ -50,6 +50,28 @@ test.describe('E03 대시보드 집계 및 연동', () => {
     await expect(summaryCards.nth(1)).toContainText('2건');
     await expect(summaryCards.nth(2)).toContainText('2건');
     await expect(summaryCards.nth(3)).toContainText('2건');
+
+    // 요약 지표에서 업무 목록으로 이동하면 대응하는 상태 필터가 선택된다.
+    for (const [label, status] of [
+      ['미진행', 'PENDING'],
+      ['진행중', 'IN_PROGRESS'],
+      ['완료', 'COMPLETED'],
+    ]) {
+      await summary.getByRole('link', { name: label + ' 업무 목록 보기' }).click();
+      await page.waitForURL((url) => url.pathname === '/tasks' && url.searchParams.get('status') === status);
+      const chip = page.getByRole('group', { name: '상태별 업무 필터' }).getByRole('button', {
+        name: new RegExp('^' + label),
+      });
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('article')).toHaveCount(2);
+      await page.getByRole('link', { name: '대시보드' }).click();
+      await page.waitForURL(/\/dashboard$/);
+    }
+    await summary.getByRole('link', { name: '전체 업무 목록 보기' }).click();
+    await page.waitForURL((url) => url.pathname === '/tasks' && !url.searchParams.has('status'));
+    await expect(page.locator('article')).toHaveCount(6);
+    await page.getByRole('link', { name: '대시보드' }).click();
+    await page.waitForURL(/\/dashboard$/);
 
     // 3. 전체 업무 진행 현황 (완료율 33.3%, 상태별 범례)
     await expect(page.getByText('전체 완료율')).toBeVisible();

@@ -23,7 +23,7 @@
 1. **중앙 공통 규칙 (유지·수정 금지):** [저장소 루트 `AGENTS.md`](../../AGENTS.md)의 중앙 문서 조회 절차에 따라 `AGENT.md` 최신 내용을 확인하고, `ConventionsCoreRules.md` 및 작업 유형별 적용 지침을 조회한다.
 2. **본 문서** (프로젝트 진입점)
 3. **관련 기능 명세:** 아래 §3 표에서 작업 대상 기능의 `ai_docs` 에이전트 가이드
-4. **테스트 명세 (필수):** [`ai_docs/testing/test-spec.md`](./ai_docs/testing/test-spec.md) — 기존 28개 시나리오와 승인 U05 및 실행·판정 규칙
+4. **테스트 명세 (필수):** [`ai_docs/testing/test-spec.md`](./ai_docs/testing/test-spec.md) — 기존 28개 시나리오와 승인 U05·U06 및 실행·판정 규칙
 5. **기존 테스트 탐색:** `tests/` 하위에서 관련 테스트를 먼저 찾고 재사용한다.
 
 ### 에이전트 진입점 확인

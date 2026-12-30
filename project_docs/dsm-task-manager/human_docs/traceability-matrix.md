@@ -43,7 +43,7 @@ project_docs/dsm-task-manager/
     │   ├── server-setup-agent.md    # 홈서버 디렉터리·DB 클러스터·환경변수·Nginx·PM2
     │   └── deploy-ops-agent.md      # 배포 절차·운영 확인·백업·장애 대응·인수인계
     └── testing/
-        └── test-spec.md             # 확정 테스트 전략 + U01~U04(+승인 U05), I01~I14, E01~E06, M01~M04
+        └── test-spec.md             # 확정 테스트 전략 + U01~U04(+승인 U05·U06), I01~I14, E01~E06, M01~M04
 ```
 
 > [!NOTE]
@@ -62,7 +62,7 @@ project_docs/dsm-task-manager/
 | 5 | 전체 페이지 구성·이동 흐름·설계 범위 | ui-ux §1 | auth-ui §1, task-list §1, dashboard-ui §1 |
 | 6 | 로그인 페이지 | ui-ux §2 | auth-ui §1~2 |
 | 7 | 업무 목록 페이지 | ui-ux §3 | task-list §1~2, web-common(헤더) |
-| 8 | 업무 카드 기본 노출(별도 펼침 없이 메모·시간·상태 표시) | ui-ux §4 | task-detail §1~2 |
+| 8 | 업무 카드 기본 노출(메모 2줄·펼치기/접기·시간·상태 표시) | ui-ux §4 | task-detail §1~2 |
 | 9 | 업무 등록·수정 모달 | ui-ux §5 | task-form §1~2 |
 | 10 | 삭제 확인 팝업 | ui-ux §6 | task-delete §1~2 |
 | 11 | 업무량 대시보드 | ui-ux §7 | dashboard-ui §1~2 |
@@ -118,7 +118,7 @@ project_docs/dsm-task-manager/
 | 61 | 프로젝트 개발 문서 구조 및 AI 참조 규칙 | overview §6 | README §2 |
 | 62 | 변경 관리 프로세스·동기화·설계 범위 | overview §7 | README §2 |
 | 63 | 테스트 전략·테스트 환경 및 실행 | test-strategy §1~2 | test-spec §1~2 |
-| 64 | 단위 테스트 U01~U04 (+승인 U05) | test-strategy §3 | test-spec §3, 각 agent §4 |
+| 64 | 단위 테스트 U01~U04 (+승인 U05·U06) | test-strategy §3 | test-spec §3, 각 agent §4 |
 | 65 | 통합 및 보안 테스트 I01~I14 | test-strategy §3 | test-spec §4, 각 agent §4 |
 | 66 | E2E 테스트 E01~E06 | test-strategy §3 | test-spec §5, 각 FE agent §4 |
 | 67 | 수동 QA M01~M04 | test-strategy §3 | test-spec §6, deploy-ops §4 |
@@ -135,6 +135,7 @@ project_docs/dsm-task-manager/
 | U03 | task-status(경과 초), web-common(표시 포맷) |
 | U04 | auth-agent |
 | U05 (승인) | dashboard-agent, notification-agent, api-common (보조 단위 테스트 5건) |
+| U06 (승인) | task-list-agent, task-detail-agent (정렬·마감일·상태 필터 URL) |
 | I01 | auth-agent |
 | I02 | api-common, task-*, dashboard-agent, user-agent |
 | I03, I08 | task-command |

@@ -11,26 +11,17 @@ import { formatKstDateTime } from '@/shared/time/format';
 
 import { getDueDateMeta, toActionStatus, type TaskCardActionState } from './task-card-meta';
 import { TaskCardAlertsSection, TaskTimeRecordSection } from './task-card-sections';
+import { TaskMemo } from './task-memo';
 
-const EMPTY_MEMO_MESSAGE = '등록된 메모가 없습니다.';
 const UPDATING_LABEL = '처리 중...';
 const EDIT_LABEL = '수정';
 const DELETE_LABEL = '삭제';
 
 const CARD_ARTICLE_CLASS =
-  'flex h-full min-w-0 flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs';
+  'flex h-full min-w-0 flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-xs';
 const TITLE_TEXT_CLASS =
   'min-w-0 flex-1 break-words text-base font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]';
 const ASSIGNEE_TEXT_CLASS = 'break-words font-medium text-slate-700 [overflow-wrap:anywhere]';
-const MEMO_BOX_SCROLL_CLASS =
-  'h-[80px] overflow-x-hidden overflow-y-auto rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ' +
-  'md:h-[96px]';
-const MEMO_TEXT_CLASS =
-  'whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 [overflow-wrap:anywhere]';
-const EMPTY_MEMO_BOX_CLASS =
-  'flex h-[80px] items-center justify-center rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 md:h-[96px]';
-
 export interface TaskCardProps {
   task: TaskDetail;
   currentUser: { id: string; role: UiUserRole };
@@ -56,7 +47,6 @@ export function TaskCard({
   const actionLabel = nextStatus ? STATUS_ACTION_LABEL.get(nextStatus) : undefined;
   const showStatusButton = canChangeStatus && nextStatus !== null && actionLabel !== undefined;
   const showFooter = showStatusButton || isAdmin;
-  const hasMemo = task.memo !== null && task.memo.trim().length > 0;
   const hasTimeRecord = task.status === 'IN_PROGRESS' || task.status === 'COMPLETED';
   const dueDateMeta = getDueDateMeta(task.dueDate, task.status);
   const isActionDisabled =
@@ -64,7 +54,7 @@ export function TaskCard({
 
   return (
     <article aria-label={task.title} className={CARD_ARTICLE_CLASS}>
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-2">
         <div className="flex items-start justify-between gap-2.5">
           <h2 className={TITLE_TEXT_CLASS}>{task.title}</h2>
           <StatusBadge status={task.status} className="shrink-0" />
@@ -85,26 +75,16 @@ export function TaskCard({
             </dt>
             <dd className={cn('flex flex-wrap items-center gap-x-1 tabular-nums', dueDateMeta.textClass)}>
               <span className="whitespace-nowrap">{task.dueDate}</span>
-              {dueDateMeta.label && <span className="whitespace-nowrap">{dueDateMeta.label}</span>}
+              {dueDateMeta.label && (
+                <span className={cn('rounded px-1.5 py-0.5 whitespace-nowrap', dueDateMeta.badgeClass)}>
+                  {dueDateMeta.label}
+                </span>
+              )}
             </dd>
           </div>
         </dl>
 
-        {hasMemo ? (
-          <div
-            data-testid="task-memo-box"
-            tabIndex={0}
-            role="region"
-            aria-label={`${task.title} 메모`}
-            className={MEMO_BOX_SCROLL_CLASS}
-          >
-            <p className={MEMO_TEXT_CLASS}>{task.memo}</p>
-          </div>
-        ) : (
-          <div data-testid="task-memo-box" className={EMPTY_MEMO_BOX_CLASS}>
-            <p className="text-sm text-slate-400">{EMPTY_MEMO_MESSAGE}</p>
-          </div>
-        )}
+        <TaskMemo memo={task.memo} title={task.title} />
 
         {hasTimeRecord && (
           <TaskTimeRecordSection
@@ -118,7 +98,7 @@ export function TaskCard({
         <TaskCardAlertsSection taskId={task.id} actionState={actionState} onReloadTask={onReloadTask} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2">
         <span className="whitespace-nowrap text-[11px] font-normal tabular-nums text-slate-400">
           등록일 {formatKstDateTime(task.createdAt).slice(0, 10)}
         </span>

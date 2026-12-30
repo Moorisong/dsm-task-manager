@@ -42,12 +42,12 @@ export function TaskList({
     return (
       <div role="status" aria-live="polite" className="space-y-3">
         <p className="text-sm text-slate-600">{LOADING_MESSAGE}</p>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-hidden="true">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" aria-hidden="true">
           {SKELETON_CARD_KEYS.map((key) => (
-            <div key={key} className="h-44 animate-pulse rounded-lg border border-slate-200 bg-white p-4">
+            <div key={key} className="h-32 animate-pulse rounded-lg border border-slate-200 bg-white p-4">
               <div className="h-5 w-2/3 rounded bg-slate-100" />
               <div className="mt-3 h-3 w-1/3 rounded bg-slate-100" />
-              <div className="mt-4 h-16 rounded bg-slate-100" />
+              <div className="mt-3 h-8 rounded bg-slate-100" />
             </div>
           ))}
         </div>
@@ -80,7 +80,7 @@ export function TaskList({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {tasks.map((task) => (
         <TaskCard
           key={task.id}

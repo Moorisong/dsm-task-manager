@@ -95,7 +95,7 @@ flowchart LR
 | `project_docs/dsm-task-manager/ai_docs/frontend/` | 프론트엔드 구현 명세 |
 | `project_docs/dsm-task-manager/ai_docs/backend/` | 백엔드 및 데이터베이스 구현 명세 |
 | `project_docs/dsm-task-manager/ai_docs/infra/` | 인프라 및 운영 명세 |
-| `project_docs/dsm-task-manager/ai_docs/testing/test-spec.md` | 기존 28개 시나리오, 승인 U05 및 실행·판정 규칙 |
+| `project_docs/dsm-task-manager/ai_docs/testing/test-spec.md` | 기존 28개 시나리오, 승인 U05·U06 및 실행·판정 규칙 |
 | `project_docs/dsm-task-manager/human_docs/` | 사람용 개발 및 인수인계 문서 |
 
 - 개발 명세 생성 단계에서 확정 테스트 전략과 U01~U04, I01~I14, E01~E06, M01~M04의 기대 결과를 누락 없이 `test-spec.md`에 반영한다.
