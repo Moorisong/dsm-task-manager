@@ -20,13 +20,13 @@ src/
 │   ├── layout.tsx                        # 루트 레이아웃, metadata/viewport, <ToastProvider />
 │   ├── icon.svg                          # 파비콘
 │   ├── globals.css                       # Tailwind v4 + 화이트/블루 디자인 토큰
-│   └── (protected)/layout.tsx            # 서버 세션 확인(미인증 → /login) + <AppHeader />
+│   └── (protected)/layout.tsx            # 서버 세션 확인(미인증 → /login?reason=session-expired) + 세션 만료 배너·헤더·본문·푸터
 ├── components/web/                       # 실제 공유되는 웹 공통 UI만 배치
 │   ├── app-header.tsx                    # AppHeader (로그아웃 요청 상태 소유)
 │   ├── session-expired-banner.tsx        # 401 세션 만료 재로그인 안내 배너
 │   ├── status-badge.tsx                  # StatusBadge (회색/파란색/초록색 + 텍스트 병기)
 │   ├── toast-provider.tsx                # 토스트 프로바이더
-│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, card, input, label, dialog, select[커스텀 화살표], textarea; 높이 h-10 통일)
+│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, card, input, label, dialog, select[커스텀 화살표], textarea; 버튼 sm h-8/md h-10/lg h-11)
 └── lib/
     ├── api/
     │   ├── axios-client.ts               # apiClient (READ_TIMEOUT_MS=10000, WRITE_TIMEOUT_MS=15000)
@@ -47,7 +47,7 @@ src/
    - 로그아웃 버튼 클릭 중 비활성화(`isLoggingOut`), `signOut({ redirectTo: '/login' })` 호출, 실패 시 오류 토스트.
 5. **시간·경과 포맷:** `src/shared/time/format.ts`(api-common 소유)를 재사용한다.
    - `formatKstDateTime(iso)` → `YYYY-MM-DD HH:mm` (한국시간).
-   - `formatElapsed(seconds)` → `< 60초`면 `'1분 미만'`, 이상이면 일·시간·분 조합(0인 단위 생략안 — U03 테스트 승인 시 확정).
+   - `formatElapsed(seconds)` → `< 60초`면 `'1분 미만'`, 이상이면 일·시간·분 조합(0인 단위 생략, U03 및 구현 기준 확정).
    - 마감일 `dueDate`는 변환 없이 `YYYY-MM-DD` 그대로 출력.
 6. **모달 공통 규칙:** shadcn/ui(Radix Dialog)를 활용해 Tab 포커스 트랩, Esc 닫기, 닫힌 뒤 트리거 버튼으로 포커스 복원, 배경 스크롤 잠금·해제를 기본 보장한다.
 

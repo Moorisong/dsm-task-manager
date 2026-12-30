@@ -42,15 +42,15 @@
 
 ```mermaid
 flowchart LR
-  U["사용자 브라우저"] -->|"HTTPS 443"| N["기존 Nginx + SSL"]
-  N -->|"127.0.0.1:3100 (후보)"| APP["Next.js 앱 (PM2 dsm-task-manager, fork 1)"]
+  U["사용자 브라우저"] -->|"https://dsm-task.harooo.co.kr (443)"| N["기존 Nginx + SSL"]
+  N -->|"127.0.0.1:3100"| APP["Next.js 앱 (PM2 dsm-task-manager, fork 1)"]
   subgraph APP_IN["단일 Next.js 애플리케이션"]
     UI["App Router 페이지·컴포넌트"] -->|"Axios"| RH["Route Handlers"]
     RH --> SV["독립 Service 모듈 (인증·사용자·업무·대시보드·알림)"]
     SV --> PR["Prisma"]
   end
   APP --- APP_IN
-  PR -->|"127.0.0.1:5433 (후보)"| DB[("PostgreSQL 14.25 dsm 클러스터 / dsm_prod")]
+  PR -->|"127.0.0.1:5433"| DB[("PostgreSQL 14.25 dsm 클러스터 / dsm_prod")]
   SV -->|"완료 알림 (3초 타임아웃)"| DC["Discord 공용 채널 Webhook"]
 ```
 
@@ -102,8 +102,8 @@ flowchart LR
 - 프로젝트 진입점(`README.md`, 저장소 루트 `README.md`)에 테스트 명세 경로와 필수 조회 규칙을 연결한다. 중앙 `AGENT.md` 및 공통 컨벤션의 적용을 유지한다.
 - 기능 구현·수정 전 관련 기능 명세와 테스트 명세를 조회하고 기존 테스트를 탐색한다. 승인된 시나리오는 재승인 없이 작성하며 신규 또는 변경 시나리오는 중앙 컨벤션에 따라 승인을 받는다.
 - 기존 테스트를 재사용하고 중복 검증을 피한다. 승인된 기대 결과를 임의 변경하지 않는다.
-- 개발 중에는 변경 관련 테스트만 선택하고 통합 작업 완료 전 전체 자동화 검증을 수행한다. 실행 순서, 중복 실행 통제, 배포 전 검증 근거 재사용 및 환경 전용 수동 QA는 [test-spec §2·§6](../../ai_docs/testing/test-spec.md)에 따른다.
-- AI 에이전트가 테스트 명령을 직접 실행하고 실패 원인 분석·수정·재실행을 수행한다. 결과 및 미검증 항목을 완료 보고에 포함한다. 별도의 테스트 프롬프트 없이 개발 작업에 포함한다.
+- 자동화 테스트는 중앙 `ConventionsCoreRules.md` §6에 따라 사용자 명시 요청 범위에서만 실행한다. 검증 범위·순서, 중복 실행 통제, 전체 검증과 배포 게이트, 환경 전용 수동 QA는 [test-spec §2·§6](../../ai_docs/testing/test-spec.md)에 따른다.
+- AI 에이전트는 승인된 실행 범위에서 실패 원인 분석·수정·재실행을 수행하고 결과 및 미검증 항목을 완료 보고에 포함한다.
 - 이번 과제에서는 GitHub Actions, Git Hook, 파일 저장 시 자동 실행을 도입하지 않는다.
 
 ---

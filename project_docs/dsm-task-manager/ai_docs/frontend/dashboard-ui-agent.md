@@ -3,8 +3,8 @@
 ## 📝 1. 연동 기획 명세 ([dsm-task-manager-ui-ux.md §7·§9.2](../../human_docs/frontend/dsm-task-manager-ui-ux.md), [dsm-task-manager-frontend-architecture.md §6~7](../../human_docs/frontend/dsm-task-manager-frontend-architecture.md))
 - 경로 `/dashboard`: **관리자 전용**. 일반 사용자는 `/tasks`로 리다이렉트.
 - 연동: `GET /api/dashboard`.
-- 요약 카드 5개: **전체·미진행·진행중·완료·남은 업무** 수 (`remaining = pending + inProgress`).
-- 담당자별 **남은 업무 가로 막대그래프 (CSS 활용 — 차트 라이브러리 미사용)** 및 동일 지표 상세 표.
+- 요약 카드 4개: **전체·미진행·진행중·완료** 수 (PC 4열, 좁은 화면 2열).
+- 전체 업무의 상태별 비율을 **가로 누적 막대그래프(CSS)** 로 표시하고 전체 완료율·상태별 범례를 제공한다. 담당자별 업무 현황은 컬럼별 정렬이 가능한 표로 표시한다. 남은 업무(`remaining = pending + inProgress`)는 표에 표시한다.
 - 담당자 선택 시 `/tasks?assigneeId=선택ID`로 이동.
 - 업무 없는 담당자도 0건으로 표시.
 - 화면에 **‘현재 담당자 기준으로 집계됩니다.’** 를 반드시 명시한다.
@@ -34,12 +34,13 @@ src/app/(protected)/dashboard/
    - 상단에 기준 문구 고정 표시: **"현재 담당자 기준으로 집계됩니다."** + 수동 "새로고침" 버튼.
    - 로딩·실패(재시도 버튼)·정상(요약 카드 + 막대그래프 + 상세 표) 분기.
    - `403`이면 안내 후 `/tasks` 이동, `401`이면 재로그인 안내.
-3. **DashboardSummary:** 전체(`total`), 미진행(`pending`), 진행중(`inProgress`), 완료(`completed`), 남은 업무(`remaining`) 5개 카드. 숫자 `tabular-nums`.
+3. **DashboardSummary:** 전체(`total`), 미진행(`pending`), 진행중(`inProgress`), 완료(`completed`) 4개 카드. 숫자 `tabular-nums`; `grid-cols-2 lg:grid-cols-4`.
 4. **WorkloadChart (순수 CSS):**
-   - `maxRemaining = Math.max(...assignees.map(a => a.remaining), 1)` (0 나눗셈 방지).
-   - 각 행: 담당자명(`<Link href="/tasks?assigneeId=...">`), 트랙 `div` 내 막대 `div` (`style={{ width: `${(a.remaining / maxRemaining) * 100}%` }}`, 블루 강조색), 숫자 `a.remaining`건.
-   - 0건 담당자도 행과 `0` 표시.
+   - `totals` 기준으로 완료(초록), 진행중(파랑), 미진행(회색) 비율을 한 개의 누적 막대로 표시한다. 각 구간 너비는 `count / total * 100`, 완료율과 범례는 소수점 첫째 자리까지 반올림한다.
+   - 전체 업무 0건이면 0%와 빈 막대 안내를 표시한다.
 5. **WorkloadTable:** 시맨틱 `<table>` (`<thead>`/`<tbody>`/`<th scope>`). 컬럼: 담당자(클릭 시 `/tasks?assigneeId=...`), 전체, 미진행, 진행중, 완료, 남은 업무. 0건 담당자 포함.
+   - 기본 정렬은 남은 업무 많은 순. 다른 숫자 컬럼은 많은 순, 담당자는 가나다순으로 시작하며 동일 컬럼 재클릭 시 방향을 전환한다. 숫자 동률은 담당자 가나다순 → ID 순, 이름 동률은 ID 순. 활성 컬럼과 `aria-sort` 및 방향 아이콘을 표시한다.
+   - 모바일에서는 표 영역 내부 가로 스크롤(`overflow-x-auto`, 표 `min-w-[520px]`)을 제공한다.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
@@ -48,7 +49,7 @@ src/app/(protected)/dashboard/
 - "현재 담당자 기준으로 집계됩니다." 문구 임의 삭제·수정 금지. 완료 건수를 개인 실적으로 표현하는 문구 금지.
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
-- **E03:** 관리자 대시보드에 5개 요약 지표와 담당자별 표/CSS 막대(0건 포함) 표시, "현재 담당자 기준으로 집계됩니다." 문구 존재, 담당자 클릭 시 `/tasks?assigneeId=` 이동 및 필터 결과 일치, 재배정/삭제 후 재조회 시 팀 총합 보존(재배정)·감소(삭제) 및 담당자별 건수 이동 확인.
+- **E03:** 관리자 대시보드에 4개 요약 지표·전체 업무 진행 현황(완료율·상태별 범례)·담당자별 정렬 표(0건 포함) 표시, "현재 담당자 기준으로 집계됩니다." 문구 존재, 담당자 클릭 시 `/tasks?assigneeId=` 이동 및 필터 결과 일치, 재배정/삭제 후 재조회 시 팀 총합 보존(재배정)·감소(삭제) 및 담당자별 건수 이동 확인.
 - **E02(공유):** 일반 사용자가 `/dashboard` 직접 접근 시 `/tasks`로 리다이렉트.
 - **M01:** PC·모바일 기본 레이아웃에서 표 가로 스크롤 및 막대그래프 가독성.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.

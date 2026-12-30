@@ -62,7 +62,7 @@ project_docs/dsm-task-manager/
 | 5 | 전체 페이지 구성·이동 흐름·설계 범위 | ui-ux §1 | auth-ui §1, task-list §1, dashboard-ui §1 |
 | 6 | 로그인 페이지 | ui-ux §2 | auth-ui §1~2 |
 | 7 | 업무 목록 페이지 | ui-ux §3 | task-list §1~2, web-common(헤더) |
-| 8 | 업무 상세 펼침 영역(아코디언 UX 전환) | ui-ux §4 | task-detail §1~2 |
+| 8 | 업무 카드 기본 노출(별도 펼침 없이 메모·시간·상태 표시) | ui-ux §4 | task-detail §1~2 |
 | 9 | 업무 등록·수정 모달 | ui-ux §5 | task-form §1~2 |
 | 10 | 삭제 확인 팝업 | ui-ux §6 | task-delete §1~2 |
 | 11 | 업무량 대시보드 | ui-ux §7 | dashboard-ui §1~2 |
@@ -156,12 +156,12 @@ project_docs/dsm-task-manager/
 
 ---
 
-## 4. 기획 미확정 항목 (TBD — 구현·배포 전 확정 필요)
+## 4. 기획 확정 사항 및 남은 확인 항목
 
 | 항목 | 현황 | 확정 시점 |
 | :-- | :-- | :-- |
-| DSM 전용 서브도메인 | 하루 도메인 하위, DNS 확인 후 확정 | 배포 전 |
-| 내부 포트 3100(앱)·5433(DB) | 후보. 2026-12-29 기준 `PortList.md`에 미사용으로 확인되나 배포 직전 재확인 | 배포 전 |
+| DSM 전용 서브도메인 | **확정:** `https://dsm-task.harooo.co.kr` (README 공개 URL) | 최초 배포 완료 |
+| 내부 포트 3100(앱)·5433(DB) | **확정:** 앱 `127.0.0.1:3100` (PM2/Nginx 템플릿), DB `127.0.0.1:5433` (기존 운영 QA 기록) | 배포 구성 확인 |
 | 일반 사용자 제출용 계정 수·아이디 | **확정:** `admin`(관리자, `ADMIN`), `user1`(디자이너A, `USER`), `user2`(디자이너B, `USER`) — 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리 | 완료 (`prisma/seed-accounts.ts`) |
 | 경과 시간 표시의 0 단위 생략 여부 | **확정:** 60초 미만 `'1분 미만'`, 이상은 일·시간·분 조합에서 0인 단위 생략(예: `1일 3분`, `2시간`, `45분`) | 완료 (`src/shared/time/format.ts`, U03) |
 | 별도 저장소 백업 복사 여부 | 운영 전 확인 | 운영 전 |
