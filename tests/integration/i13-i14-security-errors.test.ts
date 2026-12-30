@@ -13,6 +13,7 @@ import { notificationTransport } from '@/server/notifications/discord-notifier';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
+import { kstDateFromToday } from '../support/date';
 import {
   createStandardFixtures,
   createTaskFixture,
@@ -67,6 +68,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
     const db = getTestPrisma();
     const task = fixtures.tasks.pendingForB;
     const beforeCount = await db.task.count();
+    const validDueDate = kstDateFromToday(7);
 
     for (const origin of ['https://evil.example.com', null] as const) {
       const responses = await Promise.all([
@@ -78,7 +80,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
             body: {
               title: 'CSRF 차단',
               assigneeId: fixtures.userB.id,
-              dueDate: '2027-01-01',
+              dueDate: validDueDate,
               requestId: randomUUID(),
             },
           }),
@@ -91,7 +93,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
             body: {
               title: 'CSRF 수정',
               assigneeId: fixtures.userB.id,
-              dueDate: '2027-01-01',
+              dueDate: validDueDate,
               version: task.version,
             },
           }),
@@ -164,7 +166,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
         body: {
           title: '변조 시도',
           assigneeId: fixtures.userB.id,
-          dueDate: '2027-01-01',
+          dueDate: kstDateFromToday(7),
           version: task.version,
           role: 'ADMIN',
           startedAt: '2026-01-01T00:00:00.000Z',
@@ -236,7 +238,7 @@ describe('I13 & I14: 보안 신뢰 경계 및 장애 처리 계약', () => {
         body: {
           title: '저장 실패 업무',
           assigneeId: fixtures.userB.id,
-          dueDate: '2027-01-10',
+          dueDate: kstDateFromToday(7),
           requestId: randomUUID(),
         },
       }),

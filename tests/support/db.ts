@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient, Role, TaskStatus, type Task, type User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
+import { kstDateFromToday } from './date';
+
 const TEST_BCRYPT_COST = 4;
 const DEFAULT_TEST_PASSWORD = 'TestPassword123!';
-const DEFAULT_DUE_DATE = '2026-12-31';
 const DEFAULT_STARTED_AT = new Date('2026-12-20T09:00:00.000Z');
 const DEFAULT_COMPLETED_AT = new Date('2026-12-20T10:30:00.000Z');
 const TEST_DB_SUFFIX = '_test';
@@ -162,7 +163,7 @@ export async function createTaskFixture(overrides: TaskFixtureInput, client?: Pr
     data: {
       title: overrides.title ?? `테스트 업무 ${suffix}`,
       assigneeId: overrides.assigneeId,
-      dueDate: toDateOnlyUtc(overrides.dueDate ?? DEFAULT_DUE_DATE),
+      dueDate: toDateOnlyUtc(overrides.dueDate ?? kstDateFromToday(7)),
       memo: overrides.memo === undefined ? null : overrides.memo,
       status,
       startedAt: timestamps.startedAt,
@@ -204,27 +205,27 @@ export async function createStandardFixtures(client?: PrismaClient): Promise<Sta
 
   const [pendingForB, inProgressForB, completedForB, pendingForC, inProgressForC, completedForC] = await Promise.all([
     createTaskFixture(
-      { assigneeId: userB.id, title: 'B 미진행', dueDate: '2026-12-25', status: TaskStatus.PENDING },
+      { assigneeId: userB.id, title: 'B 미진행', dueDate: kstDateFromToday(1), status: TaskStatus.PENDING },
       db,
     ),
     createTaskFixture(
-      { assigneeId: userB.id, title: 'B 진행중', dueDate: '2026-12-26', status: TaskStatus.IN_PROGRESS },
+      { assigneeId: userB.id, title: 'B 진행중', dueDate: kstDateFromToday(2), status: TaskStatus.IN_PROGRESS },
       db,
     ),
     createTaskFixture(
-      { assigneeId: userB.id, title: 'B 완료', dueDate: '2026-12-27', status: TaskStatus.COMPLETED },
+      { assigneeId: userB.id, title: 'B 완료', dueDate: kstDateFromToday(3), status: TaskStatus.COMPLETED },
       db,
     ),
     createTaskFixture(
-      { assigneeId: userC.id, title: 'C 미진행', dueDate: '2026-12-28', status: TaskStatus.PENDING },
+      { assigneeId: userC.id, title: 'C 미진행', dueDate: kstDateFromToday(4), status: TaskStatus.PENDING },
       db,
     ),
     createTaskFixture(
-      { assigneeId: userC.id, title: 'C 진행중', dueDate: '2026-12-29', status: TaskStatus.IN_PROGRESS },
+      { assigneeId: userC.id, title: 'C 진행중', dueDate: kstDateFromToday(5), status: TaskStatus.IN_PROGRESS },
       db,
     ),
     createTaskFixture(
-      { assigneeId: userC.id, title: 'C 완료', dueDate: '2026-12-30', status: TaskStatus.COMPLETED },
+      { assigneeId: userC.id, title: 'C 완료', dueDate: kstDateFromToday(6), status: TaskStatus.COMPLETED },
       db,
     ),
   ]);

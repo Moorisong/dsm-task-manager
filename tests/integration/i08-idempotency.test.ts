@@ -8,6 +8,7 @@ import { DELETE as deleteTask, PATCH as updateTask } from '@/app/api/tasks/[id]/
 import { POST as createTask } from '@/app/api/tasks/route';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 
+import { kstDateFromToday } from '../support/date';
 import {
   createStandardFixtures,
   disconnectTestDatabase,
@@ -41,7 +42,7 @@ describe('I08: 중복 등록 멱등성 (requestId)', () => {
     const payload = {
       title: '동시 멱등 등록',
       assigneeId: fixtures.userB.id,
-      dueDate: '2027-01-20',
+      dueDate: kstDateFromToday(10),
       memo: '초기 메모',
       requestId,
     };
@@ -69,7 +70,7 @@ describe('I08: 중복 등록 멱등성 (requestId)', () => {
     const basePayload = {
       title: '멱등성 테스트 업무',
       assigneeId: fixtures.userB.id,
-      dueDate: '2027-02-10',
+      dueDate: kstDateFromToday(15),
       memo: null,
       requestId,
     };

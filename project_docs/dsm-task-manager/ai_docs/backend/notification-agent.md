@@ -4,7 +4,7 @@
 - 대상: 디자인팀 **공용 Discord 채널 1개** 고정(DM 제외). 웹훅 URL은 서버 환경변수 `DISCORD_WEBHOOK_URL`.
 - Discord 계정·Bot·OAuth·연동 설정 페이지 없음. 채널 변경 = 환경변수 교체 + 앱 재시작(인수인계 문서 절차).
 - 웹훅 URL은 프론트엔드·Git·로그에 노출 금지.
-- DB 커밋 후 **업무명·담당자·완료 시각·경과 시간만** 전송. 메모·비밀정보 제외. **멘션 자동 해석 비활성화.**
+- DB 커밋 후 **업무명·담당자·완료 시각 (KST)·소요 시간만** Discord Embed 형식으로 전송. 메모·비밀정보 제외. **멘션 자동 해석 비활성화.**
 - 3초 타임아웃, 자동 재시도 없음. 실패 시 업무 완료 유지, `notification='failed'`, 비밀정보 제외 오류 기록.
 - 알림 이력 테이블·메시지 큐 없음. 서버 중단 시 알림 누락 가능성은 인수인계 문서에 기록.
 
@@ -15,24 +15,31 @@
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
 src/server/notifications/
-├── notification.constants.ts   # DISCORD_TIMEOUT_MS=3000, NOTIFY_ERROR_CODE Map
-├── completion-message.ts       # buildCompletionMessage(payload) — 순수 함수
-└── discord-notifier.ts         # notifyTaskCompleted(payload, deps?) : Promise<'sent' | 'failed'>
+├── notification.constants.ts   # DISCORD_TIMEOUT_MS=3000, DISCORD_SENDER_USERNAME, DISCORD_COMPLETED_COLOR, NOTIFY_ERROR_CODE, NOTIFICATION_MESSAGE_LABEL
+├── completion-message.ts       # buildCompletionMessage(payload) — 순수 함수 (Discord Embed + escapeDiscordMarkdown)
+└── discord-notifier.ts         # notificationTransport, notifyTaskCompleted(payload, deps?) : Promise<'sent' | 'failed'>
 ```
 
 ### 🛠️ 개발 단계
 1. **payload 타입:** `{ taskId: string; title: string; assigneeName: string; completedAt: string; elapsedSeconds: number }` — memo 필드를 **타입에 두지 않음**(실수 전송 차단).
-2. **buildCompletionMessage:** `shared/time/format.ts`의 `formatKstDateTime`, `formatElapsed` 사용.
+2. **buildCompletionMessage:** `shared/time/format.ts`의 `formatKstDateTime`, `formatElapsed` 사용. 사용자 입력(`title`, `assigneeName`)은 `escapeDiscordMarkdown`으로 이스케이프한다.
 ```json
-{ "content": "✅ 업무 완료\n업무명: {title}\n담당자: {assigneeName}\n완료 시각: {KST}\n경과 시간: {formatElapsed}",
-  "allowed_mentions": { "parse": [] } }
+{
+  "username": "DSM Task Manager",
+  "embeds": [{
+    "title": "✅ 업무 완료 알림",
+    "description": "**업무명**\n{title}\n\n**담당자**\n{assigneeName}\n\n**완료 시각 (KST)**\n{KST}\n\n**소요 시간**\n{formatElapsed}",
+    "color": 2336089
+  }],
+  "allowed_mentions": { "parse": [] }
+}
 ```
 3. **notifyTaskCompleted:**
-   - `deps = { fetchImpl = fetch, webhookUrl = env.DISCORD_WEBHOOK_URL }` 주입 가능(테스트 대역은 HTTP 경계만).
+   - `deps = { fetchImpl?, webhookUrl?, requestId? }` 주입 가능(미지정 시 `notificationTransport.fetch`, `getEnv().DISCORD_WEBHOOK_URL`, `crypto.randomUUID()` 사용).
    - URL 미설정 → 로그 `DISCORD_NOT_CONFIGURED` 후 `'failed'`.
    - `fetchImpl(url, { method:'POST', headers:{'Content-Type':'application/json'}, body, signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS) })`.
    - `res.ok` → `'sent'`. 비 2xx → `DISCORD_HTTP_ERROR`, 타임아웃(`TimeoutError`/`AbortError`) → `DISCORD_TIMEOUT`, 기타 → `DISCORD_NETWORK_ERROR` 로그 후 `'failed'`.
-   - 로그는 `logServerError({ requestId, action:'NOTIFY_TASK_COMPLETED', taskId, code })`만. URL·응답 본문·에러 원문 기록 금지.
+   - 로그는 `{ level:'error', requestId, action:'NOTIFY_TASK_COMPLETED', taskId, code }` JSON만 `console.error`로 기록. URL·응답 본문·에러 원문 기록 금지.
    - **예외를 밖으로 던지지 않음**, 재시도 없음.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건

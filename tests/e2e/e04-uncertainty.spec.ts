@@ -7,6 +7,7 @@
  */
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
+import { toDateOnlyString } from '../support/date';
 import {
   apiGetTasks,
   apiPatchTask,
@@ -57,6 +58,7 @@ async function bumpTaskInOtherSession(
   taskId: string,
   version: number,
   assigneeId: string,
+  dueDate: string,
   title: string,
   memo: string,
 ): Promise<void> {
@@ -67,7 +69,7 @@ async function bumpTaskInOtherSession(
     const patchRes = await apiPatchTask(otherPage, taskId, {
       title,
       assigneeId,
-      dueDate: '2026-12-25',
+      dueDate,
       memo,
       version,
     });
@@ -135,7 +137,15 @@ test.describe('E04 불확실성·재조회 실패 방어', () => {
     await expect(editDialog).toBeVisible();
     await editDialog.getByLabel('업무명 *').fill(myTitle);
     await editDialog.getByLabel('메모').fill(myMemo);
-    await bumpTaskInOtherSession(browser, target.id, target.version, fixtures.userB.id, otherTitle, '선행 변경 메모');
+    await bumpTaskInOtherSession(
+      browser,
+      target.id,
+      target.version,
+      fixtures.userB.id,
+      toDateOnlyString(target.dueDate),
+      otherTitle,
+      '선행 변경 메모',
+    );
     const getAttempts = await routeGetFailOnce(page, target.id, '최신 조회 실패');
 
     const saveButton = editDialog.getByRole('button', { name: '저장' });

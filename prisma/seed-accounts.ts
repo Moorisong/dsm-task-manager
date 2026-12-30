@@ -28,4 +28,34 @@ export const SEED_ACCOUNTS: readonly SeedAccountDefinition[] = [
     role: Role.USER,
     passwordEnvKey: 'SEED_USER_PASSWORD',
   },
+  {
+    username: 'user3',
+    displayName: '디자이너C',
+    role: Role.USER,
+    passwordEnvKey: 'SEED_USER_PASSWORD',
+  },
+  {
+    username: 'user4',
+    displayName: '디자이너D',
+    role: Role.USER,
+    passwordEnvKey: 'SEED_USER_PASSWORD',
+  },
+  {
+    username: 'user5',
+    displayName: '디자이너E',
+    role: Role.USER,
+    passwordEnvKey: 'SEED_USER_PASSWORD',
+  },
+  {
+    username: 'user6',
+    displayName: '디자이너F',
+    role: Role.USER,
+    passwordEnvKey: 'SEED_USER_PASSWORD',
+  },
+  {
+    username: 'user7',
+    displayName: '디자이너G',
+    role: Role.USER,
+    passwordEnvKey: 'SEED_USER_PASSWORD',
+  },
 ] as const;
