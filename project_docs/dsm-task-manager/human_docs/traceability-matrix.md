@@ -62,7 +62,7 @@ project_docs/dsm-task-manager/
 | 5 | 전체 페이지 구성·이동 흐름·설계 범위 | ui-ux §1 | auth-ui §1, task-list §1, dashboard-ui §1 |
 | 6 | 로그인 페이지 | ui-ux §2 | auth-ui §1~2 |
 | 7 | 업무 목록 페이지 | ui-ux §3 | task-list §1~2, web-common(헤더) |
-| 8 | 업무 카드 기본 노출(메모 2줄·펼치기/접기·시간·상태 표시) | ui-ux §4 | task-detail §1~2 |
+| 8 | 업무 카드 기본 노출(메모 2줄·실제 넘침 시에만 펼치기/접기·시간·상태 표시) | ui-ux §4 | task-detail §1~2 |
 | 9 | 업무 등록·수정 모달 | ui-ux §5 | task-form §1~2 |
 | 10 | 삭제 확인 팝업 | ui-ux §6 | task-delete §1~2 |
 | 11 | 업무량 대시보드 | ui-ux §7 | dashboard-ui §1~2 |

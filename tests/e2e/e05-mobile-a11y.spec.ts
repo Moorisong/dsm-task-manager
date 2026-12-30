@@ -1,9 +1,9 @@
 /**
  * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·메모 스크롤 정책)
  * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단),
- *           짧은·긴·빈 메모 카드 표시 정책(기본 2줄 미리보기, 빈 메모 한 줄, 펼치기·접기 및 내부 스크롤),
+ *           짧은·긴·빈 메모 및 두 줄 경계, 화면 크기와 수정 후 버튼 노출 재판단, 펼치기·접기 및 스크롤,
  *           모바일(390×844) 및 PC(1280×800) 뷰포트에서 가로 스크롤 없음.
- * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 메모 펼치기·접기와 정렬 선택이 정확히 동작한다.
+ * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 2줄 이하 메모에는 버튼 없이, 넘치는 메모만 펼치기·접기가 가능하며 정렬 선택이 동작한다.
  */
 import { expect, test, type Request } from '@playwright/test';
 import { TaskStatus } from '@prisma/client';
@@ -84,6 +84,7 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // 빈 메모는 한 줄, 긴 메모는 기본 접힘 후 펼쳐서 스크롤할 수 있다.
       await expect(shortCard.getByTestId('task-memo-box')).toBeVisible();
       await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
+      await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
       await expect(emptyCard.getByTestId('task-memo-box')).toContainText('등록된 메모가 없습니다.');
 
       const toggle = longCard.getByRole('button', { name: '펼치기' });
@@ -93,7 +94,7 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       expect(collapsedHeight).toBeLessThanOrEqual(40);
       await toggle.click();
       await expect(longCard.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true');
-      await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveAttribute('aria-expanded', 'false');
+      await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
 
       const longMemoScrollablePc = await longCard.getByTestId('task-memo-box').evaluate((el) => {
         return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1;
@@ -128,5 +129,62 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
     } finally {
       page.off('request', onRequest);
     }
+  });
+
+  // E05: 두 줄 경계, 반응형 줄바꿈 및 메모 수정에 따라 필요한 경우에만 버튼을 표시한다.
+  test('실제 메모 줄바꿈에 따른 버튼 표시, 화면 크기 및 메모 수정 후 재판단', async ({ page }) => {
+    const title = '메모 표시 경계 업무';
+    const twoLineMemo = '첫째 줄\n둘째 줄';
+    const responsiveMemo = 'W'.repeat(64);
+    await createTaskFixture({
+      assigneeId: fixtures.userB.id,
+      title,
+      dueDate: kstDateFromToday(3),
+      memo: twoLineMemo,
+      status: TaskStatus.PENDING,
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
+    const card = page.getByRole('article', { name: title, exact: true });
+    const memo = card.getByTestId('task-memo-box');
+    const expand = card.getByRole('button', { name: '펼치기', exact: true });
+    const collapse = card.getByRole('button', { name: '접기', exact: true });
+
+    const editMemo = async (value: string) => {
+      await card.getByRole('button', { name: title + ' 수정' }).click();
+      const dialog = page.getByRole('dialog', { name: '업무 수정' });
+      await dialog.getByLabel('메모').fill(value);
+      await dialog.getByRole('button', { name: '저장' }).click();
+      await expect(dialog).toBeHidden();
+    };
+
+    await expect(memo).toHaveText(twoLineMemo);
+    await expect(expand).toHaveCount(0);
+    await editMemo(responsiveMemo);
+    await expect(memo).toHaveText(responsiveMemo);
+    await expect(expand).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(expand).toBeVisible();
+    await expand.click();
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(collapse).toHaveCount(0);
+    await expect(expand).toHaveCount(0);
+
+    await editMemo(LONG_MEMO);
+    await expect(memo).toHaveText(LONG_MEMO);
+    await expect(expand).toBeVisible();
+    await expand.click();
+    await expect(collapse).toBeVisible();
+    await editMemo(twoLineMemo);
+    await expect(memo).toHaveText(twoLineMemo);
+    await expect(collapse).toHaveCount(0);
+    await expect(expand).toHaveCount(0);
+
+    await editMemo('');
+    await expect(memo).toHaveText('등록된 메모가 없습니다.');
+    await expect(expand).toHaveCount(0);
   });
 });
