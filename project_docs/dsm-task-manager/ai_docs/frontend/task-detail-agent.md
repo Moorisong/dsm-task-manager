@@ -2,9 +2,9 @@
 
 ## 📝 1. 연동 기획 명세 ([dsm-task-manager-ui-ux.md §4](../../human_docs/frontend/dsm-task-manager-ui-ux.md), [dsm-task-manager-frontend-architecture.md §3·§5·§7.3~7.4](../../human_docs/frontend/dsm-task-manager-frontend-architecture.md))
 - 카드 표시 항목(중복 없음): 상단(업무명·상태 배지), 중간(담당자·마감일, 메모, 시간 기록), 하단(상태 변경 버튼·관리자 수정/삭제 버튼). 동일 행 카드 높이와 하단 버튼 위치를 `h-full` + `flex-col justify-between`으로 통일한다.
-- **마감일 색상·문구(KST 기준):** 달력 아이콘 옆에 `'마감일'` 텍스트를 표시한다. `COMPLETED` 및 미래 마감일은 기존 표시 유지(`text-slate-700`). 미완료 업무(`PENDING`/`IN_PROGRESS`)는 `isPastDueDate(dueDate, todayKst)` 시 빨간색(`text-red-600`) + `'마감 초과'`, `dueDate === todayKst` 시 주황색(`text-orange-600`) + `'오늘 마감'`을 동일 색상 텍스트로 병기한다.
+- **마감일 색상·문구(KST 기준):** 미완료 기준 마감 초과(빨강), 오늘 마감(주황), 1~3일 이내(D-1~D-3, 호박색)를 날짜 옆 배지로 표시한다. 완료와 4일 이상 남은 업무는 중립색이다.
 - **등록일 표시(KST 기준):** 카드 최하단 좌측에 `등록일 YYYY-MM-DD`(`formatKstDateTime(task.createdAt).slice(0, 10)`)를 `text-[11px] font-normal tabular-nums text-slate-400`으로 항상 노출한다(아이콘·배지·배경 없음).
-- **메모 영역:** 읽기 전용 순수 텍스트 렌더링(XSS 방어). PC `96px`(`md:h-[96px]`) / 모바일 `80px`(`h-[80px]`) 고정 높이, `overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]`, 키보드 `tabIndex={0}` 포커스 스크롤. 빈 메모(`null`/공백만)는 동일한 메모 영역에 연한 회색(`text-slate-400`)으로 `'등록된 메모가 없습니다.'`를 중앙 배치한다.
+- **메모 영역:** `TaskMemo`에서 읽기 전용 순수 텍스트를 기본 최대 2줄로 표시하며 카드별 로컬 상태로 펼치기·접기를 제공한다. 펼침은 최대 144px 내부 세로 스크롤, 빈 메모는 박스 및 버튼 없이 한 줄 안내. 긴 단어·URL 자동 줄바꿈 유지.
 - **시간 기록(KST):** `PENDING`=생략, `IN_PROGRESS`=시작 시각, `COMPLETED`=시작·완료 시각 + 확정 경과 시간(`1분 미만` 또는 일·시간·분).
 - **상태 변경:** 관리자 또는 현재 담당자만 다음 상태 버튼 표시(서버 최종 검증). `PATCH /api/tasks/:id/status` (`{status, version}`). 완료는 버튼 없음.
 - **카드별 격리:** 한 카드의 `isUpdating`/`isReloading`/`isStale`/`needsRefresh`/`loadError`/`actionError`는 다른 카드에 영향을 주지 않는다.
@@ -19,6 +19,7 @@ src/app/(protected)/tasks/
 ├── use-task-card-actions.ts    # 'use client' 카드 ID별 상태 변경·단건 재조회·불확실성 방어 훅
 ├── task-card-meta.ts           # 카드 액션 상태 타입·불변 맵 헬퍼·다음 상태(toActionStatus)·마감일 메타(getDueDateMeta)
 ├── task-card-sections.tsx      # 'use client' 카드 내 시간 기록 블록(TaskTimeRecordSection)·경고 배너(TaskCardAlertsSection)
+├── task-memo.tsx               # 메모 미리보기·펼침 상태
 └── task-card.tsx               # 'use client' 콤팩트 업무 카드 순수 표현 컴포넌트
 ```
 
@@ -39,7 +40,7 @@ src/app/(protected)/tasks/
    - 실패 시 기존 카드 데이터를 유지하되 `isStale: true, needsRefresh: true`로 상태 변경 버튼을 비활성 유지.
 4. **표현 (`TaskCard`):**
    - `<article aria-label={task.title}>` 시맨틱 마크업.
-   - 메모 박스에 `data-testid="task-memo-box"`, `role="region"`, `aria-label="{title} 메모"`, `tabIndex={0}` 부여.
+   - 메모 박스에 `data-testid="task-memo-box"`, 값이 있으면 접근 가능한 region 및 `aria-label`, 펼쳤을 때 `tabIndex={0}` 부여. 버튼은 `aria-expanded`·`aria-controls` 사용.
    - 하단 액션 바 버튼 높이 통일(`size="sm"`, `h-8`), 상태 변경 버튼 좌측·관리자 수정/삭제 버튼 우측.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
@@ -48,9 +49,10 @@ src/app/(protected)/tasks/
 - **[하드코딩 금지]:** 전이 가능 상태·버튼 라벨은 `getNextStatus`·`STATUS_ACTION_LABEL` Map 사용.
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
+- **U06:** KST 마감일 강조 조건 및 완료 예외.
 - **E01:** 등록·수정·재배정·삭제 결과가 클릭/펼침 없이 카드에 즉시 반영.
 - **E02:** 본인 업무 진행 시작→완료→시각·경과 시간 표시, 완료 후 버튼 사라짐. 타인 업무에 상태 변경 버튼 미표시.
 - **E04:** 카드 A 상태 변경 응답 유실 시 카드 A만 비활성·재조회 요구(타 카드 활성 유지), 재조회 실패 경고 및 복구(`e04-uncertainty.spec.ts`).
-- **E05:** 카드 A PATCH 지연 중 카드 B 미오염, 짧은/긴(내부 스크롤)/빈(고정 영역 및 ‘등록된 메모가 없습니다.’ 안내) 메모 정책, PC·모바일 가로 스크롤 없음(`e05-mobile-a11y.spec.ts`).
+- **E05:** 카드 A PATCH 지연 중 카드 B 미오염, 메모 2줄 기본·독립 펼치기·접기·빈 메모 한 줄·펼침 스크롤, PC·모바일 가로 스크롤 없음(`e05-mobile-a11y.spec.ts`).
 - **E06:** XSS 형태 메모 텍스트 표시, 401 시 카드 안내·상단 배너 동시 가시.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.

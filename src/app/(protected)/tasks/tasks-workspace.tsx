@@ -5,16 +5,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useToast } from '@/components/web/toast-provider';
 import { Button } from '@/components/web/ui/button';
-import { ROUTE_PATHS, type UiUserRole } from '@/lib/constants/ui.constants';
+import { type UiUserRole } from '@/lib/constants/ui.constants';
 import type { TaskDetail } from '@/shared/task/task.types';
 
 import { DeleteTaskDialog } from './delete-task-dialog';
 import { TaskFilter } from './task-filter';
 import { TaskFormDialog } from './task-form-dialog';
 import { TaskList } from './task-list';
-import { ASSIGNEE_QUERY_KEY } from './task-route.constants';
-import { sortTasks } from './task-sort';
-import { TaskStatusFilter, type TaskStatusCounts, type TaskStatusFilterValue } from './task-status-filter';
+import {
+  ASSIGNEE_QUERY_KEY,
+  buildTasksHref,
+  parseTaskStatusFilter,
+  STATUS_QUERY_KEY,
+  type TaskStatusFilterValue,
+} from './task-route.constants';
+import { sortTasks, type TaskSortOrder } from './task-sort';
+import { TaskSortSelect } from './task-sort-select';
+import { TaskStatusFilter, type TaskStatusCounts } from './task-status-filter';
 import { useTaskCardActions } from './use-task-card-actions';
 import { useTaskDialogs } from './use-task-dialogs';
 import { useTaskList } from './use-task-list';
@@ -54,7 +61,8 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
     removeTask,
   } = useTaskList(assigneeId);
 
-  const [statusFilter, setStatusFilter] = useState<TaskStatusFilterValue>('ALL');
+  const statusFilter = parseTaskStatusFilter(searchParams.get(STATUS_QUERY_KEY));
+  const [sortOrder, setSortOrder] = useState<TaskSortOrder>('dueDate');
 
   const cardCurrentUser = useMemo(
     () => ({ id: currentUser.id, role: currentUser.role }),
@@ -71,8 +79,8 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const filteredTasks = useMemo(() => {
     const filtered = statusFilter === 'ALL' ? tasks : tasks.filter((task) => task.status === statusFilter);
-    return sortTasks(filtered);
-  }, [statusFilter, tasks]);
+    return sortTasks(filtered, sortOrder);
+  }, [statusFilter, sortOrder, tasks]);
 
   const refreshTasksWithWarning = useCallback(
     async (options?: { silent?: boolean }): Promise<void> => {
@@ -119,13 +127,15 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
 
   const handleFilterChange = useCallback(
     (nextAssigneeId: string) => {
-      const targetUrl = nextAssigneeId
-        ? `${ROUTE_PATHS.TASKS}?${ASSIGNEE_QUERY_KEY}=${encodeURIComponent(nextAssigneeId)}`
-        : ROUTE_PATHS.TASKS;
-      router.replace(targetUrl, { scroll: false });
+      router.replace(buildTasksHref(nextAssigneeId, statusFilter), { scroll: false });
     },
-    [router],
+    [router, statusFilter],
   );
+
+  const handleStatusFilterChange = (nextStatus: TaskStatusFilterValue) => {
+    // URL에 상태를 보관해 대시보드 이동과 뒤로가기에 동일한 필터를 적용한다.
+    window.history.replaceState(null, '', buildTasksHref(assigneeId, nextStatus));
+  };
 
   const handleTaskSaved = useCallback(
     async (saved: TaskDetail) => {
@@ -164,7 +174,10 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         )}
       </header>
 
-      <TaskStatusFilter selectedStatus={statusFilter} counts={statusCounts} onChange={setStatusFilter} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TaskStatusFilter selectedStatus={statusFilter} counts={statusCounts} onChange={handleStatusFilterChange} />
+        <TaskSortSelect value={sortOrder} onChange={setSortOrder} />
+      </div>
 
       <TaskList
         tasks={filteredTasks}

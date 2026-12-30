@@ -1,9 +1,8 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import type { TaskDetail } from '@/shared/task/task.types';
 
-export type TaskStatusFilterValue = 'ALL' | TaskDetail['status'];
+import type { TaskStatusFilterValue } from './task-route.constants';
 
 export interface TaskStatusCounts {
   ALL: number;

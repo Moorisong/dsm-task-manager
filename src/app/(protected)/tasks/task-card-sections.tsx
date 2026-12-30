@@ -20,27 +20,25 @@ export interface TaskTimeRecordSectionProps {
 
 export function TaskTimeRecordSection({ status, startedAt, completedAt, elapsedSeconds }: TaskTimeRecordSectionProps) {
   return (
-    <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs">
+    <div className="space-y-1 rounded-md bg-slate-50/70 px-2.5 py-1.5 text-xs">
       <div className="flex items-center gap-1.5 font-medium text-slate-600">
         <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>시간 기록 (KST)</span>
       </div>
-      <dl className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-3">
-        <div>
+      <dl className="flex flex-wrap gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
           <dt className="text-slate-500">시작 시각</dt>
-          <dd className="mt-0.5 tabular-nums text-slate-900">{startedAt ? formatKstDateTime(startedAt) : '-'}</dd>
+          <dd className="tabular-nums text-slate-900">{startedAt ? formatKstDateTime(startedAt) : '-'}</dd>
         </div>
         {status === 'COMPLETED' && (
           <>
-            <div>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
               <dt className="text-slate-500">완료 시각</dt>
-              <dd className="mt-0.5 tabular-nums text-slate-900">
-                {completedAt ? formatKstDateTime(completedAt) : '-'}
-              </dd>
+              <dd className="tabular-nums text-slate-900">{completedAt ? formatKstDateTime(completedAt) : '-'}</dd>
             </div>
-            <div>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
               <dt className="text-slate-500">소요 시간</dt>
-              <dd className="mt-0.5 font-medium tabular-nums text-slate-900">
+              <dd className="font-medium tabular-nums text-slate-900">
                 {elapsedSeconds !== null ? formatElapsed(elapsedSeconds) : '-'}
               </dd>
             </div>
