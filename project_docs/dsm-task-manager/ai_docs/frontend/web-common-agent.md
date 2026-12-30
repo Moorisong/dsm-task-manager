@@ -17,19 +17,22 @@
 ```text
 src/
 ├── app/
-│   ├── layout.tsx                        # 루트 레이아웃, metadata, <Toaster />
+│   ├── layout.tsx                        # 루트 레이아웃, metadata/viewport, <ToastProvider />
+│   ├── icon.svg                          # 파비콘
 │   ├── globals.css                       # Tailwind v4 + 화이트/블루 디자인 토큰
 │   └── (protected)/layout.tsx            # 서버 세션 확인(미인증 → /login) + <AppHeader />
 ├── components/web/                       # 실제 공유되는 웹 공통 UI만 배치
 │   ├── app-header.tsx                    # AppHeader (로그아웃 요청 상태 소유)
+│   ├── session-expired-banner.tsx        # 401 세션 만료 재로그인 안내 배너
 │   ├── status-badge.tsx                  # StatusBadge (회색/파란색/초록색 + 텍스트 병기)
-│   ├── toast-provider.tsx                # 최소 토스트(또는 shadcn sonner)
-│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, input, label, dialog, select[커스텀 화살표], textarea; 높이 h-10 통일)
+│   ├── toast-provider.tsx                # 토스트 프로바이더
+│   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, card, input, label, dialog, select[커스텀 화살표], textarea; 높이 h-10 통일)
 └── lib/
     ├── api/
     │   ├── axios-client.ts               # apiClient (READ_TIMEOUT_MS=10000, WRITE_TIMEOUT_MS=15000)
     │   └── api-error.ts                  # parseApiError(err) → NormalizedApiError
-    └── constants/ui.constants.ts         # STATUS_META Map, APP_NAME, ROUTE_PATHS
+    ├── constants/ui.constants.ts         # STATUS_META Map, APP_NAME, ROUTE_PATHS
+    └── utils.ts                          # cn() 클래스 병합 유틸
 ```
 
 ### 🛠️ 개발 단계
