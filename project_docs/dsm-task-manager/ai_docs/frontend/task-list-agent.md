@@ -45,7 +45,7 @@ src/app/(protected)/tasks/
    - 수정 버튼(관리자) → `GET /api/tasks/:id` → `extractTaskDetail` 검증 후 `formState = { open: true, mode: 'edit', task: fetched }` (404면 토스트 + `handleTaskMissing`).
    - 삭제 버튼(관리자) → `deleteTarget = { id, title, version }`.
 5. **TaskList UI 상태:**
-   - `grid-cols-1 gap-3 lg:grid-cols-2` 단일 반응형 그리드로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음).
+   - `grid-cols-1 items-start gap-3 lg:grid-cols-2` 단일 반응형 그리드(개별 카드 확장 시 같은 행의 다른 카드는 기본 높이 유지)로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음).
    - 로딩: 카드형 스켈레톤 4개. 오류: 오류 메시지 + "다시 시도". 빈 목록: 전체/필터별 안내.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건

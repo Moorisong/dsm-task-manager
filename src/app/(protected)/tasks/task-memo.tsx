@@ -42,9 +42,9 @@ export function TaskMemo({ memo, title }: { memo: string | null; title: string }
 
   if (memo === null || memo.trim().length === 0) {
     return (
-      <p data-testid="task-memo-box" className="text-xs text-slate-500">
-        등록된 메모가 없습니다.
-      </p>
+      <div className="px-2.5 py-1.5" aria-hidden="true">
+        <div data-testid="task-memo-box" className="h-10" />
+      </div>
     );
   }
 
@@ -68,7 +68,7 @@ export function TaskMemo({ memo, title }: { memo: string | null; title: string }
         tabIndex={isExpanded ? 0 : undefined}
         className={cn(
           MEMO_TEXT_CLASS,
-          'min-w-0 flex-1',
+          'min-h-10 min-w-0 flex-1',
           isExpanded
             ? 'max-h-36 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
             : 'line-clamp-2',
@@ -82,8 +82,8 @@ export function TaskMemo({ memo, title }: { memo: string | null; title: string }
           aria-expanded={isExpanded}
           aria-controls={memoId}
           onClick={() => setExpanded((previous) => !previous)}
-          className="inline-flex min-h-6 shrink-0 items-center gap-0.5 rounded text-xs font-medium text-blue-700
-          hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded text-xs font-medium text-slate-600
+          hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
         >
           {isExpanded ? '접기' : '펼치기'}
           {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}

@@ -1,9 +1,11 @@
 /**
  * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·메모 스크롤 정책)
  * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단),
- *           짧은·긴·빈 메모 및 두 줄 경계, 화면 크기와 수정 후 버튼 노출 재판단, 펼치기·접기 및 스크롤,
+ *           짧은·긴·빈 메모의 동일 높이와 카드 확장 격리, 두 줄 경계, 화면 크기와 수정 후 버튼 노출 재판단,
+ *           아이콘 버튼 접근성 이름·툴팁·터치 영역, 펼치기·접기 및 스크롤,
  *           모바일(390×844) 및 PC(1280×800) 뷰포트에서 가로 스크롤 없음.
- * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 2줄 이하 메모에는 버튼 없이, 넘치는 메모만 펼치기·접기가 가능하며 정렬 선택이 동작한다.
+ * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 빈 메모 안내 없이 기본 높이가 같다.
+ *           넘치는 메모만 펼치기·접기가 가능하며 기존 버튼 접근성 이름 및 정렬 동작이 보존된다.
  */
 import { expect, test, type Request } from '@playwright/test';
 import { TaskStatus } from '@prisma/client';
@@ -81,20 +83,43 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // N+1 차단 검증
       expect(detailRequests).toHaveLength(0);
 
-      // 빈 메모는 한 줄, 긴 메모는 기본 접힘 후 펼쳐서 스크롤할 수 있다.
+      // 빈 메모는 안내 없이 두 줄 공간을 유지하고, 긴 메모는 해당 카드에서만 확장된다.
       await expect(shortCard.getByTestId('task-memo-box')).toBeVisible();
       await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
       await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
-      await expect(emptyCard.getByTestId('task-memo-box')).toContainText('등록된 메모가 없습니다.');
+      await expect(emptyCard.getByTestId('task-memo-box')).toBeEmpty();
 
       const toggle = longCard.getByRole('button', { name: '펼치기' });
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(emptyCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
-      const collapsedHeight = await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight);
-      expect(collapsedHeight).toBeLessThanOrEqual(40);
+      const expectUniformCollapsedHeights = async () => {
+        const memoHeights = await Promise.all(
+          [shortCard, longCard, emptyCard].map((card) =>
+            card.getByTestId('task-memo-box').evaluate((el) => el.clientHeight),
+          ),
+        );
+        expect(memoHeights).toEqual([40, 40, 40]);
+        const cardHeights = await Promise.all(
+          [shortCard, longCard, emptyCard].map((card) => card.evaluate((el) => el.clientHeight)),
+        );
+        expect(cardHeights[1]).toBe(cardHeights[0]);
+        expect(cardHeights[2]).toBe(cardHeights[0]);
+        return longCard.evaluate((el) => el.clientHeight);
+      };
+      const collapsedHeight = await expectUniformCollapsedHeights();
+      const siblingHeight = await shortCard.evaluate((el) => el.clientHeight);
+      const edit = longCard.getByRole('button', { name: '긴 메모 업무 수정' });
+      const remove = longCard.getByRole('button', { name: '긴 메모 업무 삭제' });
+      await expect(edit).toHaveAttribute('title', '수정');
+      await expect(remove).toHaveAttribute('title', '삭제');
+      await expect(edit).toHaveText('');
+      await expect(remove).toHaveText('');
+      await expect(longCard.getByRole('button', { name: '진행 시작' })).toBeVisible();
       await toggle.click();
       await expect(longCard.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true');
       await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
+      expect(await longCard.evaluate((el) => el.clientHeight)).toBeGreaterThan(collapsedHeight);
+      expect(await shortCard.evaluate((el) => el.clientHeight)).toBe(siblingHeight);
 
       const longMemoScrollablePc = await longCard.getByTestId('task-memo-box').evaluate((el) => {
         return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1;
@@ -102,6 +127,7 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       expect(longMemoScrollablePc).toBe(true);
       await longCard.getByRole('button', { name: '접기' }).click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expectUniformCollapsedHeights();
 
       // 기본 마감일 정렬과 등록일 최신순 전환을 확인한다.
       await expect(page.getByLabel('정렬')).toHaveValue('dueDate');
@@ -118,6 +144,12 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       // 모바일(390×844) 뷰포트 검증
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(longCard).toBeVisible();
+      await expectUniformCollapsedHeights();
+      for (const action of [edit, remove]) {
+        const bounds = await action.boundingBox();
+        expect(bounds?.width).toBeGreaterThanOrEqual(44);
+        expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      }
       await toggle.click();
       await expect(longCard.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true');
 
@@ -184,7 +216,8 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
     await expect(expand).toHaveCount(0);
 
     await editMemo('');
-    await expect(memo).toHaveText('등록된 메모가 없습니다.');
+    await expect(memo).toBeEmpty();
+    expect(await memo.evaluate((el) => el.clientHeight)).toBe(40);
     await expect(expand).toHaveCount(0);
   });
 });

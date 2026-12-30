@@ -25,7 +25,7 @@
 | 공통 헤더 | `AppHeader` | 메뉴, 사용자 표시, 로그아웃 | 로그아웃 요청 상태 |
 | 로그인 폼 | `LoginForm` | 인증 입력 및 오류 표시 | 입력값, 제출 상태 |
 | 업무 목록 | `TasksWorkspace`, `TaskList`, `TaskFilter`, `TaskStatusFilter`, `TaskSortSelect` | 목록 조회(`useTaskList`, `GET /api/tasks` → `TaskDetail[]`로 N+1 방지), 담당자·상태 URL 필터, 로컬 정렬 선택, 모달·포커스 제어(`useTaskDialogs`), 응답 검증(`task-detail-guard.ts`) | 조회 결과(`TaskDetail[]`), URL 필터, 정렬, 모달 열림 상태 |
-| 업무 카드·상태 | `TaskCard`, `TaskMemo`, `useTaskCardActions` | 콤팩트 카드 표현(`task-card-meta.ts`, `task-card-sections.tsx`), 메모 실제 줄바꿈 측정 및 조건부 접기·펼치기(ResizeObserver 정리), 카드별 상태 변경·단건 재조회 격리 | 메모 넘침·펼침 로컬 상태, 카드 ID별 `isUpdating`, `isReloading`, `isStale`, `needsRefresh`, `loadError`, `actionError` |
+| 업무 카드·상태 | `TaskCard`, `TaskMemo`, `useTaskCardActions` | 콤팩트 카드 표현(`task-card-meta.ts`, `task-card-sections.tsx`), 메모 두 줄 기본 높이·빈 메모 공백·실제 줄바꿈 측정 및 조건부 접기·펼치기(ResizeObserver 정리), 개별 카드 확장, 카드 전용 회색 액션/아이콘, 카드별 상태 변경·단건 재조회 격리 | 메모 넘침·펼침 로컬 상태, 카드 ID별 `isUpdating`, `isReloading`, `isStale`, `needsRefresh`, `loadError`, `actionError` |
 | 등록·수정 폼 | `TaskFormDialog`, `useTaskForm` | 공통 입력 폼·제출 상태 머신·검증·충돌 비교(`use-task-form.ts`, `task-form-helpers.ts`, `task-form-fields.tsx`, `task-conflict-panel.tsx`) | 입력값, 오류, 저장·최신 확인 필요 상태 |
 | 삭제 팝업 | `DeleteTaskDialog` | 삭제 확인 및 실행 | 삭제 요청 상태 |
 | 대시보드 | `DashboardView`, `DashboardSummary`, `WorkloadChart`, `WorkloadTable` | 집계 조회(`useDashboardData`, `dashboard-guard.ts`), 상태 필터 링크 요약 카드, 그래프, 상세 표·남은 업무 막대 | 집계 결과, 조회 상태 |
