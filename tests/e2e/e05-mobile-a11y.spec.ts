@@ -1,7 +1,7 @@
 /**
  * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·콤팩트 메모/시간 기록 정책)
  * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단), 목록 상단 KST 안내 1회 노출,
- *           메모·시간 기록 유무에 따른 영역 완전 제거, 한 줄·두 줄·긴 메모 높이와 펼치기·접기,
+ *           메모·시간 기록 유무에 따른 영역 완전 제거, 한 줄(20px) 고정 말줄임과 넘침 시 펼치기·접기,
  *           PC 행 단위 높이 통일 및 모바일 개별 높이 조절, 화면 크기와 수정 후 버튼 노출 재판단,
  *           아이콘 버튼 접근성 이름·툴팁·터치 영역, 모바일(390×844) 및 PC(1280×800) 가로 스크롤 없음.
  * 예상 결과: 빈 영역 여백 없이 콤팩트하게 표시되고 PC는 같은 행끼리만 높이가 일치하며 모바일은 자동 조절된다.
@@ -120,13 +120,13 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       await expect(shortCard.getByTestId('task-time-record')).toHaveCount(0);
       await expect(shortCard).toContainText(fixtures.tasks.pendingForB.memo ?? '');
       await expect(shortCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
-      await expect(twoLineCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
+      await expect(twoLineCard.getByRole('button', { name: '펼치기' })).toBeVisible();
       await expect(emptyCard.getByRole('button', { name: '펼치기' })).toHaveCount(0);
 
-      // 한 줄(20px)·두 줄(40px)·긴 메모 접힘(40px) 높이 검증
+      // 접힘 상태 메모는 항상 한 줄(20px)로 표시되며 2줄 이상/긴 메모는 펼치기 제공
       expect(await shortCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(20);
-      expect(await twoLineCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(40);
-      expect(await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(40);
+      expect(await twoLineCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(20);
+      expect(await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(20);
 
       // PC 행 단위 높이 통일 및 행 간 독립 높이 검증
       const rowStats = await page.locator('article').evaluateAll((elements) => {
@@ -168,7 +168,7 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       expect(longMemoScrollablePc).toBe(true);
       await longCard.getByRole('button', { name: '접기' }).click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(40);
+      expect(await longCard.getByTestId('task-memo-box').evaluate((el) => el.clientHeight)).toBe(20);
 
       // 기본 마감일 정렬과 등록일 최신순 전환을 확인한다.
       await expect(page.getByLabel('정렬')).toHaveValue('dueDate');
@@ -208,16 +208,17 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
     }
   });
 
-  // E05: 두 줄 경계, 반응형 줄바꿈 및 메모 수정에 따라 필요한 경우에만 버튼을 표시한다.
+  // E05: 한 줄 경계, 반응형 줄바꿈 및 메모 수정에 따라 필요한 경우에만 버튼을 표시한다.
   test('실제 메모 줄바꿈에 따른 버튼 표시, 화면 크기 및 메모 수정 후 재판단', async ({ page }) => {
     const title = '메모 표시 경계 업무';
+    const oneLineMemo = '짧은 한 줄 메모';
     const twoLineMemo = '첫째 줄\n둘째 줄';
-    const responsiveMemo = 'W'.repeat(64);
+    const responsiveMemo = 'W'.repeat(30);
     await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title,
       dueDate: kstDateFromToday(3),
-      memo: twoLineMemo,
+      memo: oneLineMemo,
       status: TaskStatus.PENDING,
     });
 
@@ -236,8 +237,11 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
       await expect(dialog).toBeHidden();
     };
 
-    await expect(memo).toHaveText(twoLineMemo);
+    await expect(memo).toHaveText(oneLineMemo);
     await expect(expand).toHaveCount(0);
+    await editMemo(twoLineMemo);
+    await expect(memo).toHaveText(twoLineMemo);
+    await expect(expand).toBeVisible();
     await editMemo(responsiveMemo);
     await expect(memo).toHaveText(responsiveMemo);
     await expect(expand).toHaveCount(0);
@@ -255,8 +259,8 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
     await expect(expand).toBeVisible();
     await expand.click();
     await expect(collapse).toBeVisible();
-    await editMemo(twoLineMemo);
-    await expect(memo).toHaveText(twoLineMemo);
+    await editMemo(oneLineMemo);
+    await expect(memo).toHaveText(oneLineMemo);
     await expect(collapse).toHaveCount(0);
     await expect(expand).toHaveCount(0);
 

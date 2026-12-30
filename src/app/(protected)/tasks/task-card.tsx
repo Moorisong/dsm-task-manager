@@ -1,6 +1,6 @@
 'use client';
 
-import { Calendar, Check, Pencil, Play, Trash2, User } from 'lucide-react';
+import { Calendar, Check, Loader2, Pencil, Play, Trash2, User } from 'lucide-react';
 
 import { StatusBadge } from '@/components/web/status-badge';
 import { Button } from '@/components/web/ui/button';
@@ -21,8 +21,11 @@ const CARD_ARTICLE_CLASS =
   'flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-xs';
 const TITLE_TEXT_CLASS =
   'line-clamp-2 min-w-0 flex-1 break-words text-base font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]';
-const CARD_ACTION_CLASS = 'h-11 gap-1.5 px-2.5 text-slate-600 sm:h-9';
 const ICON_ACTION_CLASS = 'h-11 w-11 p-0 text-slate-600 sm:h-9 sm:w-9';
+const STATUS_BUTTON_CLASS: ReadonlyMap<'IN_PROGRESS' | 'COMPLETED', string> = new Map([
+  ['IN_PROGRESS', 'border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700'],
+  ['COMPLETED', 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700'],
+]);
 const ASSIGNEE_TEXT_CLASS = 'break-words font-medium text-slate-700 [overflow-wrap:anywhere]';
 export interface TaskCardProps {
   task: TaskDetail;
@@ -113,16 +116,19 @@ export function TaskCard({
                 type="button"
                 variant="outline"
                 size="sm"
-                className={CARD_ACTION_CLASS}
+                className={cn(ICON_ACTION_CLASS, STATUS_BUTTON_CLASS.get(nextStatus))}
                 disabled={isActionDisabled}
+                aria-label={actionState.isUpdating ? UPDATING_LABEL : actionLabel}
+                title={actionState.isUpdating ? UPDATING_LABEL : actionLabel}
                 onClick={() => onStatusChange(task)}
               >
-                {nextStatus === 'IN_PROGRESS' ? (
-                  <Play size={14} aria-hidden="true" />
+                {actionState.isUpdating ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : nextStatus === 'IN_PROGRESS' ? (
+                  <Play size={16} aria-hidden="true" />
                 ) : (
-                  <Check size={14} aria-hidden="true" />
+                  <Check size={16} aria-hidden="true" />
                 )}
-                {actionState.isUpdating ? UPDATING_LABEL : actionLabel}
               </Button>
             )}
             {isAdmin && (
