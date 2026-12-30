@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/web/ui/card';
-import { ROUTE_PATHS } from '@/lib/constants/ui.constants';
 import { cn } from '@/lib/utils';
 import type { AssigneeWorkload, DashboardTotals } from '@/shared/dashboard/dashboard.types';
+
+import { buildTasksHref } from '../tasks/task-route.constants';
 
 export interface WorkloadTableProps {
   assignees: AssigneeWorkload[];
@@ -32,10 +33,6 @@ const WORKLOAD_COLUMNS: readonly WorkloadColumnMeta[] = [
 
 const DEFAULT_SORT_KEY: SortKey = 'remaining';
 const DEFAULT_SORT_DIRECTION: SortDirection = 'desc';
-
-function buildAssigneeTasksHref(assigneeId: string): string {
-  return `${ROUTE_PATHS.TASKS}?assigneeId=${encodeURIComponent(assigneeId)}`;
-}
 
 function getSortIcon(isSorted: boolean, direction: SortDirection) {
   if (!isSorted) {
@@ -84,6 +81,7 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
     });
   }, [assignees, sortDirection, sortKey]);
 
+  const maxRemaining = Math.max(1, ...assignees.map((item) => item.remaining));
   const isAssigneeSorted = sortKey === 'assigneeName';
 
   return (
@@ -91,7 +89,7 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
       <CardHeader className="space-y-1">
         <CardTitle>담당자별 업무 현황</CardTitle>
         <p className="text-xs text-slate-500">
-          담당자를 선택하면 해당 담당자의 업무 목록으로 이동합니다. 컬럼 제목을 클릭하면 정렬됩니다.
+          담당자 이름을 누르면 업무 목록으로 이동합니다. 제목을 누르면 정렬됩니다.
         </p>
       </CardHeader>
       <CardContent className="px-0 pb-0">
@@ -161,7 +159,7 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
                       )}
                     >
                       <Link
-                        href={buildAssigneeTasksHref(item.assigneeId)}
+                        href={buildTasksHref(item.assigneeId)}
                         className={cn(
                           'rounded-sm text-blue-700 transition-colors hover:underline',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
@@ -182,7 +180,19 @@ export function WorkloadTable({ assignees }: WorkloadTableProps) {
                             isSorted && 'bg-blue-50/60 font-semibold',
                           )}
                         >
-                          {item[column.key]}
+                          {column.key === 'remaining' ? (
+                            <div className="flex min-w-20 items-center justify-end gap-2">
+                              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                                <div
+                                  className="h-full rounded-full bg-blue-500"
+                                  style={{ width: String((item.remaining / maxRemaining) * 100) + '%' }}
+                                />
+                              </div>
+                              <span className="min-w-5">{item.remaining}</span>
+                            </div>
+                          ) : (
+                            item[column.key]
+                          )}
                         </td>
                       );
                     })}
