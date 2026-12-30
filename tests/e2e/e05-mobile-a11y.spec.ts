@@ -1,13 +1,14 @@
 /**
  * 시나리오 ID: E05-MOBILE-A11Y (모바일 카드·N+1 차단·메모 스크롤 정책)
  * 검증 내용: 목록 진입 시 GET /api/tasks/:id 호출 0회(N+1 차단),
- *           짧은·긴·빈 메모 카드 표시 정책(빈 메모 영역 생략, 긴 메모 내부 스크롤 가능),
+ *           짧은·긴·빈 메모 카드 표시 정책(고정 높이 영역, 빈 메모 안내 문구 표시, 긴 메모 내부 스크롤 가능),
  *           모바일(390×844) 및 PC(1280×800) 뷰포트에서 가로 스크롤 없음.
  * 예상 결과: 반응형 카드 레이아웃이 깨지지 않고, N+1 요청이 없으며, 메모 스크롤 정책이 정확히 동작한다.
  */
 import { expect, test, type Request } from '@playwright/test';
 import { TaskStatus } from '@prisma/client';
 
+import { kstDateFromToday } from '../support/date';
 import { createTaskFixture } from '../support/db';
 import {
   disconnectE2eDatabase,
@@ -34,17 +35,18 @@ test.describe('E05 카드 레이아웃·N+1 차단·메모 정책', () => {
   test('목록 진입 시 GET /api/tasks/:id 0회(N+1 차단), 짧은/긴/빈 메모 표시, PC·모바일 가로 스크롤 없음', async ({
     page,
   }) => {
+    const sampleDueDate = kstDateFromToday(3);
     await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title: '긴 메모 업무',
-      dueDate: '2026-12-30',
+      dueDate: sampleDueDate,
       memo: `${LONG_MEMO}\nhttps://example.com/${'a'.repeat(80)}`,
       status: TaskStatus.PENDING,
     });
     await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title: '빈 메모 업무',
-      dueDate: '2026-12-30',
+      dueDate: sampleDueDate,
       memo: null,
       status: TaskStatus.PENDING,
     });

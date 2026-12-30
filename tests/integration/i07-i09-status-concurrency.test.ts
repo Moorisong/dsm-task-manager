@@ -9,6 +9,7 @@ import { clock } from '@/server/tasks/clock';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
+import { kstDateFromToday, toDateOnlyString } from '../support/date';
 import {
   createStandardFixtures,
   disconnectTestDatabase,
@@ -175,7 +176,7 @@ describe('I07 & I09: 상태 전이·서버 시각 및 동시 변경 경쟁', () 
           body: {
             title: '경쟁 수정',
             assigneeId: task.assigneeId,
-            dueDate: '2027-03-01',
+            dueDate: kstDateFromToday(14),
             memo: '수정 메모',
             version: task.version,
           },
@@ -229,7 +230,7 @@ describe('I07 & I09: 상태 전이·서버 시각 및 동시 변경 경쟁', () 
           body: {
             title: '재배정 제목',
             assigneeId: fixtures.userC.id,
-            dueDate: '2026-12-25',
+            dueDate: toDateOnlyString(task.dueDate),
             memo: null,
             version: task.version,
           },

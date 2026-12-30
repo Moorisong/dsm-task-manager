@@ -77,7 +77,7 @@ ALTER TABLE "Task" ADD CONSTRAINT "Task_version_nonnegative_check" CHECK ("versi
 4. **prisma.ts:** `globalThis` 캐시로 개발 HMR 중복 인스턴스 방지. 쿼리 로그는 운영에서 비활성(메모·비밀정보 로그 금지).
 5. **날짜 변환 규칙 (api-common `shared/time/date-only.ts`와 연동):** 저장 시 `new Date(`${dueDate}T00:00:00.000Z`)`, 응답 시 `date.toISOString().slice(0, 10)`. 로컬 시간대 API(`getDate()` 등) 사용 금지.
 6. **seed.ts:**
-   - `seed-accounts.ts`에 `{ username, displayName, role, passwordEnvKey }[]` 정의. **확정:** `admin`(관리자, `ADMIN`, `SEED_ADMIN_PASSWORD`), `user1`(디자이너A, `USER`, `SEED_USER_PASSWORD`), `user2`(디자이너B, `USER`, `SEED_USER_PASSWORD`). 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리.
+   - `seed-accounts.ts`에 `{ username, displayName, role, passwordEnvKey }[]` 정의. **확정:** `admin`(관리자, `ADMIN`, `SEED_ADMIN_PASSWORD`), `user1~user7`(디자이너A~디자이너G, `USER`, `SEED_USER_PASSWORD`). 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리.
    - 필요한 env 미설정 또는 UTF-8 72바이트 초과 시 즉시 실패(명확한 오류, 비밀번호 값은 출력 금지).
    - `auth-agent`의 `hashPassword()`로 해시. 존재 계정은 `upsert({ update: {} })` 또는 존재 확인 후 skip — **기존 계정·업무를 삭제·덮어쓰지 않음**.
    - `package.json`의 Prisma seed 설정으로 `npx prisma db seed` 실행.

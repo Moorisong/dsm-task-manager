@@ -12,6 +12,7 @@ import { GET as getUsers } from '@/app/api/users/route';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
+import { kstDateFromToday } from '../support/date';
 import { createStandardFixtures, disconnectTestDatabase, resetDatabase, type StandardFixtures } from '../support/db';
 import { buildRequest, createAuthCookie, createRouteContext, nextTestIp } from '../support/http';
 
@@ -39,6 +40,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
   it('I02: 모든 보호 API의 미인증 접근을 401로 거부한다', async () => {
     const taskId = fixtures.tasks.pendingForB.id;
     const context = createRouteContext(taskId);
+    const validDueDate = kstDateFromToday(7);
 
     const responses = await Promise.all([
       getUsers(buildRequest('/api/users')),
@@ -49,7 +51,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
           body: {
             title: '미인증 등록',
             assigneeId: fixtures.userB.id,
-            dueDate: '2026-12-31',
+            dueDate: validDueDate,
             requestId: randomUUID(),
           },
         }),
@@ -61,7 +63,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
           body: {
             title: '미인증 수정',
             assigneeId: fixtures.userB.id,
-            dueDate: '2026-12-31',
+            dueDate: validDueDate,
             version: 0,
           },
         }),
@@ -91,6 +93,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
   it('I02: 일반 사용자는 관리자 기능을 403으로 거부당하고 조회 및 본인 상태 변경만 허용된다', async () => {
     const ownTask = fixtures.tasks.pendingForB;
     const otherTask = fixtures.tasks.pendingForC;
+    const validDueDate = kstDateFromToday(7);
 
     const forbiddenResponses = await Promise.all([
       createTask(
@@ -100,7 +103,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
           body: {
             title: '권한 없는 등록',
             assigneeId: fixtures.userB.id,
-            dueDate: '2026-12-31',
+            dueDate: validDueDate,
             requestId: randomUUID(),
           },
         }),
@@ -112,7 +115,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
           body: {
             title: '권한 없는 수정',
             assigneeId: fixtures.userB.id,
-            dueDate: '2026-12-31',
+            dueDate: validDueDate,
             version: ownTask.version,
           },
         }),
@@ -175,6 +178,8 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
     expect(usersRes.status).toBe(200);
     expect(dashboardRes.status).toBe(200);
 
+    const validDueDate = kstDateFromToday(7);
+    const updatedDueDate = kstDateFromToday(14);
     const createRes = await createTask(
       buildRequest('/api/tasks', {
         method: 'POST',
@@ -182,7 +187,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
         body: {
           title: '관리자 등록 업무',
           assigneeId: fixtures.userB.id,
-          dueDate: '2026-12-31',
+          dueDate: validDueDate,
           requestId: randomUUID(),
         },
       }),
@@ -204,7 +209,7 @@ describe('I02: API 권한 및 역할 기반 접근 제어 (RBAC)', () => {
         body: {
           title: '관리자 수정 업무',
           assigneeId: fixtures.userC.id,
-          dueDate: '2027-01-05',
+          dueDate: updatedDueDate,
           memo: '메모',
           version: createdBody.task.version,
         },

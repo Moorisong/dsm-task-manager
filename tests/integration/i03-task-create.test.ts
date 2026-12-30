@@ -10,6 +10,7 @@ import { ERROR_CODE } from '@/shared/api/error-codes';
 import { PAST_DUE_DATE_MESSAGE } from '@/shared/task/task.schemas';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
+import { kstDateFromToday } from '../support/date';
 import {
   createStandardFixtures,
   disconnectTestDatabase,
@@ -44,6 +45,7 @@ describe('I03: 업무 등록', () => {
   // 예상 결과: 201 반환, trim된 제목, 빈 메모는 null로 저장, startedAt/completedAt/deletedAt 모두 null
   it('I03: 필수 입력과 실제 담당자로 등록 시 201과 초기 DB 상태를 저장하고 빈 메모는 null로 정규화한다', async () => {
     const requestId = randomUUID();
+    const validDueDate = kstDateFromToday(7);
     const res = await createTask(
       buildRequest('/api/tasks', {
         method: 'POST',
@@ -51,7 +53,7 @@ describe('I03: 업무 등록', () => {
         body: {
           title: '  신규 배너 디자인  ',
           assigneeId: fixtures.userB.id,
-          dueDate: '2027-01-15',
+          dueDate: validDueDate,
           memo: '',
           requestId,
         },
@@ -80,7 +82,7 @@ describe('I03: 업무 등록', () => {
       title: '신규 배너 디자인',
       assigneeId: fixtures.userB.id,
       assigneeName: fixtures.userB.displayName,
-      dueDate: '2027-01-15',
+      dueDate: validDueDate,
       memo: null,
       status: TASK_STATUS.PENDING,
       startedAt: null,
@@ -107,18 +109,19 @@ describe('I03: 업무 등록', () => {
   it('I03: 잘못된 입력, 없는 담당자, 추가 필드 포함 요청은 400을 반환하고 DB를 변경하지 않는다', async () => {
     const db = getTestPrisma();
     const initialCount = await db.task.count();
+    const validDueDate = kstDateFromToday(7);
 
     const invalidPayloads: Record<string, unknown>[] = [
       {
         title: '   ',
         assigneeId: fixtures.userB.id,
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
       },
       {
         title: 'a'.repeat(101),
         assigneeId: fixtures.userB.id,
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
       },
       {
@@ -130,27 +133,27 @@ describe('I03: 업무 등록', () => {
       {
         title: '없는 담당자',
         assigneeId: randomUUID(),
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
       },
       {
         title: '추가 필드 status',
         assigneeId: fixtures.userB.id,
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
         status: TASK_STATUS.COMPLETED,
       },
       {
         title: '추가 필드 version',
         assigneeId: fixtures.userB.id,
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
         version: 5,
       },
       {
         title: '추가 필드 startedAt',
         assigneeId: fixtures.userB.id,
-        dueDate: '2027-01-15',
+        dueDate: validDueDate,
         requestId: randomUUID(),
         startedAt: '2027-01-01T00:00:00.000Z',
       },

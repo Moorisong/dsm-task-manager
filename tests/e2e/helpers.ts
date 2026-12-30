@@ -7,6 +7,7 @@ import { expect, type Page } from '@playwright/test';
 import { TaskStatus, type Task, type User } from '@prisma/client';
 import { config as loadEnv } from 'dotenv';
 
+import { kstDateFromToday } from '../support/date';
 import { createTaskFixture, createUserFixture, disconnectTestDatabase, resetDatabase } from '../support/db';
 
 loadEnv({ path: '.env.test', override: true });
@@ -133,42 +134,42 @@ export async function resetAndSeedE2eFixtures(): Promise<E2eFixtures> {
     createTaskFixture({
       assigneeId: userB.id,
       title: 'B 미진행',
-      dueDate: '2026-12-25',
+      dueDate: kstDateFromToday(-4),
       memo: 'B 미진행 업무 메모',
       status: TaskStatus.PENDING,
     }),
     createTaskFixture({
       assigneeId: userB.id,
       title: 'B 진행중',
-      dueDate: '2026-12-26',
+      dueDate: kstDateFromToday(-3),
       memo: 'B 진행중 업무 메모',
       status: TaskStatus.IN_PROGRESS,
     }),
     createTaskFixture({
       assigneeId: userB.id,
       title: 'B 완료',
-      dueDate: '2026-12-27',
+      dueDate: kstDateFromToday(-2),
       memo: 'B 완료 업무 메모',
       status: TaskStatus.COMPLETED,
     }),
     createTaskFixture({
       assigneeId: userC.id,
       title: 'C 미진행',
-      dueDate: '2026-12-28',
+      dueDate: kstDateFromToday(-1),
       memo: 'C 미진행 업무 메모',
       status: TaskStatus.PENDING,
     }),
     createTaskFixture({
       assigneeId: userC.id,
       title: 'C 진행중',
-      dueDate: '2026-12-29',
+      dueDate: kstDateFromToday(0),
       memo: 'C 진행중 업무 메모',
       status: TaskStatus.IN_PROGRESS,
     }),
     createTaskFixture({
       assigneeId: userC.id,
       title: 'C 완료',
-      dueDate: '2026-12-30',
+      dueDate: kstDateFromToday(1),
       memo: 'C 완료 업무 메모',
       status: TaskStatus.COMPLETED,
     }),

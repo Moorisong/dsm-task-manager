@@ -6,6 +6,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { kstDateFromToday } from '../support/date';
 import {
   apiGetTasks,
   disconnectE2eDatabase,
@@ -100,7 +101,7 @@ test.describe('E05 비동기·UI 상태 격리', () => {
     const dialog = page.getByRole('dialog', { name: '업무 등록' });
     await dialog.getByLabel('업무명 *').fill(title);
     await dialog.getByLabel('담당자 *').selectOption(fixtures.userB.id);
-    await dialog.getByLabel('마감일 *').fill('2026-12-31');
+    await dialog.getByLabel('마감일 *').fill(kstDateFromToday(7));
 
     // submit 버튼 빠른 연속 클릭 + DOM 클릭 이벤트로 ref 가드까지 검증
     await dialog.getByRole('button', { name: '등록' }).evaluate((button) => {

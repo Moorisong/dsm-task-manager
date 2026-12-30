@@ -8,6 +8,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TaskStatus } from '@prisma/client';
 
+import { kstDateFromToday } from '../support/date';
 import { createTaskFixture } from '../support/db';
 import {
   disconnectE2eDatabase,
@@ -73,17 +74,18 @@ test.describe('E06 세션 만료·XSS 방어', () => {
   });
 
   test('XSS 형태 업무명·메모가 카드 본문과 수정 폼에서 스크립트 실행 없이 순수 텍스트로 표시', async ({ page }) => {
+    const validDueDate = kstDateFromToday(7);
     await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title: XSS_IMG_PAYLOAD,
-      dueDate: '2026-12-31',
+      dueDate: validDueDate,
       memo: XSS_SCRIPT_PAYLOAD,
       status: TaskStatus.PENDING,
     });
     await createTaskFixture({
       assigneeId: fixtures.userC.id,
       title: XSS_SCRIPT_PAYLOAD,
-      dueDate: '2026-12-31',
+      dueDate: validDueDate,
       memo: XSS_IMG_PAYLOAD,
       status: TaskStatus.PENDING,
     });

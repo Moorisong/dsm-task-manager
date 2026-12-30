@@ -9,6 +9,7 @@ import { GET as listTasks } from '@/app/api/tasks/route';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 import { TASK_STATUS } from '@/shared/task/task-status';
 
+import { kstDateFromToday, toDateOnlyString } from '../support/date';
 import {
   createStandardFixtures,
   disconnectTestDatabase,
@@ -43,6 +44,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
   // 예상 결과: 3개 상태 모두 200 반환, status/startedAt/completedAt 불변, version 각각 +1
   it('I05: 모든 상태 업무 수정이 200으로 허용되며 상태·시각이 보존되고 version이 1 증가한다', async () => {
     const targets = [fixtures.tasks.pendingForB, fixtures.tasks.inProgressForB, fixtures.tasks.completedForB];
+    const updatedDueDate = kstDateFromToday(10);
 
     for (const target of targets) {
       const res = await updateTask(
@@ -52,7 +54,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
           body: {
             title: `${target.title} 수정됨`,
             assigneeId: target.assigneeId,
-            dueDate: '2027-02-01',
+            dueDate: updatedDueDate,
             memo: '수정 메모',
             version: target.version,
           },
@@ -75,7 +77,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
 
       expect(body.task.title).toBe(`${target.title} 수정됨`);
       expect(body.task.memo).toBe('수정 메모');
-      expect(body.task.dueDate).toBe('2027-02-01');
+      expect(body.task.dueDate).toBe(updatedDueDate);
       expect(body.task.status).toBe(target.status);
       expect(body.task.startedAt).toBe(target.startedAt ? target.startedAt.toISOString() : null);
       expect(body.task.completedAt).toBe(target.completedAt ? target.completedAt.toISOString() : null);
@@ -95,7 +97,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
         body: {
           title: task.title,
           assigneeId: fixtures.userC.id,
-          dueDate: '2026-12-25',
+          dueDate: toDateOnlyString(task.dueDate),
           memo: null,
           version: task.version,
         },
@@ -138,6 +140,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
   it('I06: 모든 상태 업무를 204 논리 삭제하고 원본 보존, 조회/집계 제외, 후속 요청 404를 보장한다', async () => {
     const db = getTestPrisma();
     const targets = [fixtures.tasks.pendingForB, fixtures.tasks.inProgressForB, fixtures.tasks.completedForB];
+    const validDueDate = kstDateFromToday(7);
 
     for (const target of targets) {
       const delRes = await deleteTask(
@@ -171,7 +174,7 @@ describe('I05 & I06: 업무 수정·재배정 및 논리 삭제', () => {
             body: {
               title: '삭제 후 수정',
               assigneeId: target.assigneeId,
-              dueDate: '2027-01-01',
+              dueDate: validDueDate,
               version: postDeleteVersion,
             },
           }),

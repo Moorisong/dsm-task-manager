@@ -7,6 +7,7 @@ import { GET as getDashboard } from '@/app/api/dashboard/route';
 import { PATCH as updateTask } from '@/app/api/tasks/[id]/route';
 import type { DashboardResponse } from '@/shared/dashboard/dashboard.types';
 
+import { toDateOnlyString } from '../support/date';
 import {
   createStandardFixtures,
   createTaskFixture,
@@ -102,7 +103,7 @@ describe('I11: 담당자별 업무 집계 대시보드', () => {
         body: {
           title: target.title,
           assigneeId: fixtures.userD.id,
-          dueDate: '2026-12-25',
+          dueDate: toDateOnlyString(target.dueDate),
           memo: null,
           version: target.version,
         },

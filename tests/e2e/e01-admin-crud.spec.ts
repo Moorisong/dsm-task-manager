@@ -7,6 +7,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { kstDateFromToday } from '../support/date';
 import {
   apiGetTasks,
   disconnectE2eDatabase,
@@ -37,10 +38,10 @@ test.describe('E01 관리자 핵심 흐름', () => {
 
   test('등록 → 카드 기본 노출 확인 → 수정·재배정 → 삭제(취소/확인) 및 새 세션 영속성', async ({ page, browser }) => {
     const initialTitle = 'E01 신규 업무';
-    const initialDueDate = '2026-12-31';
+    const initialDueDate = kstDateFromToday(7);
     const initialMemo = '초기 등록 메모입니다.';
     const updatedTitle = 'E01 수정·재배정 업무';
-    const updatedDueDate = '2027-01-15';
+    const updatedDueDate = kstDateFromToday(14);
     const updatedMemo = '수정된 업무 메모입니다.';
 
     // 1. 관리자 로그인

@@ -9,6 +9,7 @@ import { GET as getTask } from '@/app/api/tasks/[id]/route';
 import { GET as listTasks } from '@/app/api/tasks/route';
 import { ERROR_CODE } from '@/shared/api/error-codes';
 
+import { kstDateFromToday } from '../support/date';
 import {
   createStandardFixtures,
   createTaskFixture,
@@ -52,7 +53,7 @@ describe('I04: 업무 목록 및 상세 조회', () => {
   // 검증 내용: 전체/담당자 필터 결과 일치, 마감일→ID 오름차순 정렬(동일 마감일 다건), 업무 없는 D 필터 빈 배열 200 검증
   // 예상 결과: 삭제 업무 제외, 정렬 순서 정확, userD 조회 시 200 및 [] 반환
   it('I04: 전체/담당자 필터와 마감일→ID 정렬을 지키고 업무 없는 담당자는 빈 배열 200을 반환한다', async () => {
-    const sameDueDate = '2026-12-20';
+    const sameDueDate = kstDateFromToday(-2);
     const extra1 = await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title: '동일 마감일 1',
@@ -68,7 +69,7 @@ describe('I04: 업무 목록 및 상세 조회', () => {
     const deletedTask = await createTaskFixture({
       assigneeId: fixtures.userB.id,
       title: '삭제된 업무',
-      dueDate: '2026-12-01',
+      dueDate: kstDateFromToday(-5),
       deletedAt: new Date('2026-12-10T00:00:00.000Z'),
     });
 

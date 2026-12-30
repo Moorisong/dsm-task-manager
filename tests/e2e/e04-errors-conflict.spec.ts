@@ -7,6 +7,7 @@
  */
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 
+import { kstDateFromToday, toDateOnlyString } from '../support/date';
 import {
   apiGetTasks,
   apiPatchTask,
@@ -63,6 +64,7 @@ async function bumpTaskInOtherSession(
   taskId: string,
   version: number,
   assigneeId: string,
+  dueDate: string,
   title: string,
   memo: string,
 ): Promise<void> {
@@ -73,7 +75,7 @@ async function bumpTaskInOtherSession(
     const patchRes = await apiPatchTask(otherPage, taskId, {
       title,
       assigneeId,
-      dueDate: '2026-12-25',
+      dueDate,
       memo,
       version,
     });
@@ -84,12 +86,12 @@ async function bumpTaskInOtherSession(
   }
 }
 
-async function fillCreateForm(page: Page, title: string, assigneeId: string, memo: string) {
+async function fillCreateForm(page: Page, title: string, assigneeId: string, dueDate: string, memo: string) {
   await page.getByRole('button', { name: '+ 업무 등록' }).click();
   const dialog = page.getByRole('dialog', { name: '업무 등록' });
   await dialog.getByLabel('업무명 *').fill(title);
   await dialog.getByLabel('담당자 *').selectOption(assigneeId);
-  await dialog.getByLabel('마감일 *').fill('2026-12-31');
+  await dialog.getByLabel('마감일 *').fill(dueDate);
   await dialog.getByLabel('메모').fill(memo);
   return dialog;
 }
@@ -121,6 +123,7 @@ test.describe('E04 오류·충돌·입력 보존', () => {
 
   test('POST /api/tasks 500 오류 후 수동 재시도 시 동일 requestId 유지 및 중복 없음', async ({ page }) => {
     const title = 'E04 500 재시도 업무';
+    const validDueDate = kstDateFromToday(7);
     const requestIds: string[] = [];
     const getAttempts = await routePostOnce(page, requestIds, async (route) => {
       await route.fulfill({
@@ -131,13 +134,13 @@ test.describe('E04 오류·충돌·입력 보존', () => {
     });
 
     await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-    const dialog = await fillCreateForm(page, title, fixtures.userB.id, '500 오류 재시도 메모');
+    const dialog = await fillCreateForm(page, title, fixtures.userB.id, validDueDate, '500 오류 재시도 메모');
     await dialog.getByRole('button', { name: '등록' }).click();
 
     await expect(dialog.getByRole('alert')).toContainText('동일 요청으로 재시도 가능.');
     await expect(dialog.getByLabel('업무명 *')).toHaveValue(title);
     await expect(dialog.getByLabel('담당자 *')).toHaveValue(fixtures.userB.id);
-    await expect(dialog.getByLabel('마감일 *')).toHaveValue('2026-12-31');
+    await expect(dialog.getByLabel('마감일 *')).toHaveValue(validDueDate);
     await expect(dialog.getByLabel('메모')).toHaveValue('500 오류 재시도 메모');
 
     await dialog.getByRole('button', { name: '등록' }).click();
@@ -158,7 +161,7 @@ test.describe('E04 오류·충돌·입력 보존', () => {
     });
 
     await loginAs(page, E2E_USERNAMES.ADMIN_A, E2E_PASSWORD);
-    const dialog = await fillCreateForm(page, title, fixtures.userB.id, '응답 유실 재시도 메모');
+    const dialog = await fillCreateForm(page, title, fixtures.userB.id, kstDateFromToday(7), '응답 유실 재시도 메모');
     await dialog.getByRole('button', { name: '등록' }).click();
 
     await expect(dialog.getByRole('alert')).toContainText('동일 요청으로 재시도 가능.');
@@ -190,7 +193,15 @@ test.describe('E04 오류·충돌·입력 보존', () => {
     await expect(editDialog).toBeVisible();
     await editDialog.getByLabel('업무명 *').fill(myTitle);
     await editDialog.getByLabel('메모').fill(myMemo);
-    await bumpTaskInOtherSession(browser, target.id, target.version, fixtures.userB.id, otherTitle, otherMemo);
+    await bumpTaskInOtherSession(
+      browser,
+      target.id,
+      target.version,
+      fixtures.userB.id,
+      toDateOnlyString(target.dueDate),
+      otherTitle,
+      otherMemo,
+    );
 
     await editDialog.getByRole('button', { name: '저장' }).click();
     const conflictAlert = editDialog.getByRole('alert');
@@ -250,12 +261,13 @@ test.describe('E04 오류·충돌·입력 보존', () => {
     const dueDateInput = editDialog.getByLabel('마감일 *');
     await expect(dueDateInput).not.toHaveAttribute('min', /.+/);
 
-    await dueDateInput.fill('2026-12-20');
+    const otherPastDueDate = kstDateFromToday(-10);
+    await dueDateInput.fill(otherPastDueDate);
     await editDialog.getByRole('button', { name: '저장' }).click();
     await expect(editDialog.getByText('마감일은 오늘 이후 날짜만 선택할 수 있습니다.')).toBeVisible();
-    await expect(dueDateInput).toHaveValue('2026-12-20');
+    await expect(dueDateInput).toHaveValue(otherPastDueDate);
 
-    const existingDueDate = overdueTask.dueDate.toISOString().slice(0, 10);
+    const existingDueDate = toDateOnlyString(overdueTask.dueDate);
     await editDialog.getByLabel('업무명 *').fill('만료 유지 수정 제목');
     await dueDateInput.fill(existingDueDate);
     await editDialog.getByRole('button', { name: '저장' }).click();
