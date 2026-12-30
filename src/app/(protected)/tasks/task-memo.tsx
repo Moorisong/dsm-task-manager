@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
@@ -41,54 +41,53 @@ export function TaskMemo({ memo, title }: { memo: string | null; title: string }
   }, [memo]);
 
   if (memo === null || memo.trim().length === 0) {
-    return (
-      <div className="px-2.5 py-1.5" aria-hidden="true">
-        <div data-testid="task-memo-box" className="h-10" />
-      </div>
-    );
+    return null;
   }
 
   return (
-    <div className="relative flex min-w-0 items-start gap-2 rounded-md bg-slate-50 px-2.5 py-1.5">
-      <div
-        ref={measurementRef}
-        aria-hidden="true"
-        className={cn(
-          MEMO_TEXT_CLASS,
-          'pointer-events-none invisible absolute inset-x-2.5 top-1.5 max-h-10 overflow-hidden',
-        )}
-      >
-        {memo}
-      </div>
-      <div
-        id={memoId}
-        data-testid="task-memo-box"
-        role="region"
-        aria-label={title + ' 메모'}
-        tabIndex={isExpanded ? 0 : undefined}
-        className={cn(
-          MEMO_TEXT_CLASS,
-          'min-h-10 min-w-0 flex-1',
-          isExpanded
-            ? 'max-h-36 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
-            : 'line-clamp-2',
-        )}
-      >
-        {memo}
-      </div>
-      {hasOverflow && (
-        <button
-          type="button"
-          aria-expanded={isExpanded}
-          aria-controls={memoId}
-          onClick={() => setExpanded((previous) => !previous)}
-          className="inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded text-xs font-medium text-slate-600
-          hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+    <div className="flex min-w-0 items-start gap-1.5 rounded-md bg-slate-50 px-2.5 py-1.5">
+      <MessageSquare className="mt-[3px] h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+      <div className="relative flex min-w-0 flex-1 items-start gap-2">
+        <div
+          ref={measurementRef}
+          aria-hidden="true"
+          className={cn(
+            MEMO_TEXT_CLASS,
+            'pointer-events-none invisible absolute inset-x-0 top-0 max-h-10 overflow-hidden',
+          )}
         >
-          {isExpanded ? '접기' : '펼치기'}
-          {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-        </button>
-      )}
+          {memo}
+        </div>
+        <div
+          id={memoId}
+          data-testid="task-memo-box"
+          role="region"
+          aria-label={title + ' 메모'}
+          tabIndex={isExpanded ? 0 : undefined}
+          className={cn(
+            MEMO_TEXT_CLASS,
+            'min-w-0 flex-1',
+            isExpanded
+              ? 'max-h-36 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600'
+              : 'line-clamp-2',
+          )}
+        >
+          {memo}
+        </div>
+        {hasOverflow && (
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={memoId}
+            onClick={() => setExpanded((previous) => !previous)}
+            className="inline-flex shrink-0 items-center gap-0.5 self-start rounded py-0.5 text-xs font-medium text-slate-600
+            hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+          >
+            {isExpanded ? '접기' : '펼치기'}
+            {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -29,6 +29,7 @@ import { useTaskList } from './use-task-list';
 const PAGE_TITLE = '업무 목록';
 const CREATE_BUTTON_LABEL = '+ 업무 등록';
 const REFETCH_FAILED_WARNING = '변경은 저장되었으나 목록 새로고침에 실패했습니다.';
+const KST_TIMEZONE_NOTICE = '모든 시간은 한국시간(KST) 기준으로 표시됩니다.';
 
 export interface TasksWorkspaceCurrentUser {
   id: string;
@@ -174,9 +175,12 @@ export function TasksWorkspace({ currentUser, initialAssigneeId }: TasksWorkspac
         )}
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <TaskStatusFilter selectedStatus={statusFilter} counts={statusCounts} onChange={handleStatusFilterChange} />
-        <TaskSortSelect value={sortOrder} onChange={setSortOrder} />
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TaskStatusFilter selectedStatus={statusFilter} counts={statusCounts} onChange={handleStatusFilterChange} />
+          <TaskSortSelect value={sortOrder} onChange={setSortOrder} />
+        </div>
+        <p className="text-xs text-slate-500">{KST_TIMEZONE_NOTICE}</p>
       </div>
 
       <TaskList

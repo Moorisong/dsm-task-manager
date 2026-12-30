@@ -20,25 +20,28 @@ export interface TaskTimeRecordSectionProps {
 
 export function TaskTimeRecordSection({ status, startedAt, completedAt, elapsedSeconds }: TaskTimeRecordSectionProps) {
   return (
-    <div className="space-y-1 rounded-md bg-slate-50/70 px-2.5 py-1.5 text-xs">
-      <div className="flex items-center gap-1.5 font-medium text-slate-600">
-        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>시간 기록 (KST)</span>
-      </div>
-      <dl className="flex flex-wrap gap-x-4 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-1.5">
-          <dt className="text-slate-500">시작 시각</dt>
-          <dd className="tabular-nums text-slate-900">{startedAt ? formatKstDateTime(startedAt) : '-'}</dd>
+    <div data-testid="task-time-record" className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-slate-500">
+      <Clock className="mt-px h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+      <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="inline-flex items-baseline gap-1">
+          <dt className="text-slate-500">시작</dt>
+          <dd className="tabular-nums text-slate-600">{startedAt ? formatKstDateTime(startedAt) : '-'}</dd>
         </div>
         {status === 'COMPLETED' && (
           <>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <dt className="text-slate-500">완료 시각</dt>
-              <dd className="tabular-nums text-slate-900">{completedAt ? formatKstDateTime(completedAt) : '-'}</dd>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <div className="inline-flex items-baseline gap-1">
+              <dt className="text-slate-500">완료</dt>
+              <dd className="tabular-nums text-slate-600">{completedAt ? formatKstDateTime(completedAt) : '-'}</dd>
             </div>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <dt className="text-slate-500">소요 시간</dt>
-              <dd className="font-medium tabular-nums text-slate-900">
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <div className="inline-flex items-baseline gap-1">
+              <dt className="text-slate-500">소요</dt>
+              <dd className="font-medium tabular-nums text-slate-700">
                 {elapsedSeconds !== null ? formatElapsed(elapsedSeconds) : '-'}
               </dd>
             </div>

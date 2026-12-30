@@ -45,7 +45,7 @@ src/app/(protected)/tasks/
    - 수정 버튼(관리자) → `GET /api/tasks/:id` → `extractTaskDetail` 검증 후 `formState = { open: true, mode: 'edit', task: fetched }` (404면 토스트 + `handleTaskMissing`).
    - 삭제 버튼(관리자) → `deleteTarget = { id, title, version }`.
 5. **TaskList UI 상태:**
-   - `grid-cols-1 items-start gap-3 lg:grid-cols-2` 단일 반응형 그리드(개별 카드 확장 시 같은 행의 다른 카드는 기본 높이 유지)로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음).
+   - `grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:items-stretch` 단일 반응형 그리드(PC는 같은 행의 두 카드끼리만 높이를 맞추고, 모바일은 각 카드 콘텐츠 높이로 자동 조절)로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음). 목록 상단(필터·정렬 아래)에 `모든 시간은 한국시간(KST) 기준으로 표시됩니다.` 안내를 1회 표시한다.
    - 로딩: 카드형 스켈레톤 4개. 오류: 오류 메시지 + "다시 시도". 빈 목록: 전체/필터별 안내.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건

@@ -20,7 +20,7 @@ const DELETE_LABEL = '삭제';
 const CARD_ARTICLE_CLASS =
   'flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-xs';
 const TITLE_TEXT_CLASS =
-  'line-clamp-2 min-h-10 min-w-0 flex-1 break-words text-base font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]';
+  'line-clamp-2 min-w-0 flex-1 break-words text-base font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]';
 const CARD_ACTION_CLASS = 'h-11 gap-1.5 px-2.5 text-slate-600 sm:h-9';
 const ICON_ACTION_CLASS = 'h-11 w-11 p-0 text-slate-600 sm:h-9 sm:w-9';
 const ASSIGNEE_TEXT_CLASS = 'break-words font-medium text-slate-700 [overflow-wrap:anywhere]';
@@ -56,8 +56,8 @@ export function TaskCard({
 
   return (
     <article aria-label={task.title} className={CARD_ARTICLE_CLASS}>
-      <div className="min-w-0 space-y-2">
-        <div className="flex items-start justify-between gap-2.5">
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex items-start justify-between gap-2">
           <h2 className={TITLE_TEXT_CLASS} title={task.title}>
             {task.title}
           </h2>
@@ -90,21 +90,19 @@ export function TaskCard({
 
         <TaskMemo memo={task.memo} title={task.title} />
 
-        <div className="min-h-[88px] xl:min-h-[68px]">
-          {hasTimeRecord && (
-            <TaskTimeRecordSection
-              status={task.status}
-              startedAt={task.startedAt}
-              completedAt={task.completedAt}
-              elapsedSeconds={task.elapsedSeconds}
-            />
-          )}
-        </div>
+        {hasTimeRecord && (
+          <TaskTimeRecordSection
+            status={task.status}
+            startedAt={task.startedAt}
+            completedAt={task.completedAt}
+            elapsedSeconds={task.elapsedSeconds}
+          />
+        )}
 
         <TaskCardAlertsSection taskId={task.id} actionState={actionState} onReloadTask={onReloadTask} />
       </div>
 
-      <div className="flex min-h-[53px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2 sm:min-h-[45px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2">
         <span className="whitespace-nowrap text-[11px] font-normal tabular-nums text-slate-400">
           등록일 {formatKstDateTime(task.createdAt).slice(0, 10)}
         </span>

@@ -40,6 +40,7 @@ test.describe('E02 일반 사용자 핵심 흐름', () => {
   test('필터 URL 반영, 본인 업무 진행중/완료 및 시간 표시, 권한 제한 확인', async ({ page }) => {
     // 1. 일반 사용자 B 로그인
     await loginAs(page, E2E_USERNAMES.USER_B, E2E_PASSWORD);
+    await expect(page.getByText('모든 시간은 한국시간(KST) 기준으로 표시됩니다.')).toHaveCount(1);
 
     // 2. 헤더에 대시보드 메뉴 미표시 및 관리(등록/수정/삭제) 버튼 미표시
     await expect(page.getByRole('link', { name: '대시보드' })).toHaveCount(0);
@@ -83,24 +84,28 @@ test.describe('E02 일반 사용자 핵심 흐름', () => {
 
     // 6. 본인 업무 카드: 클릭·펼침 없이 진행 시작 → 완료 → 시각/소요 시간 표시·버튼 사라짐
     await expect(ownCard).toContainText('B 미진행 업무 메모');
+    await expect(ownCard.getByTestId('task-time-record')).toHaveCount(0);
     await ownCard.getByRole('button', { name: '진행 시작' }).click();
     await expect(page.getByText('업무 상태가 진행중으로 변경되었습니다.')).toBeVisible();
     await expect(ownCard).toContainText('진행중');
-    await expect(ownCard.getByText('시간 기록 (KST)')).toBeVisible();
-    await expect(ownCard.locator('dd').filter({ hasText: KST_DATETIME_PATTERN }).first()).toBeVisible();
+    await expect(ownCard.getByText('시간 기록 (KST)')).toHaveCount(0);
+    const timeRecord = ownCard.getByTestId('task-time-record');
+    await expect(timeRecord).toBeVisible();
+    await expect(timeRecord).toContainText('시작');
+    await expect(timeRecord.locator('dd').filter({ hasText: KST_DATETIME_PATTERN })).toHaveCount(1);
     await expect(ownCard.getByRole('button', { name: '완료' })).toBeVisible();
 
     await ownCard.getByRole('button', { name: '완료' }).click();
     // 테스트 환경은 DISCORD_WEBHOOK_URL이 비어 있으므로 알림 실패 경고 토스트가 표시되며 완료 상태는 유지됨
     await expect(page.getByText(COMPLETED_TOAST_PATTERN)).toBeVisible();
     await expect(ownCard).toContainText('완료');
-    await expect(ownCard.getByText('시작 시각')).toBeVisible();
-    await expect(ownCard.getByText('완료 시각')).toBeVisible();
-    await expect(ownCard.getByText('소요 시간')).toBeVisible();
+    await expect(timeRecord).toContainText('시작');
+    await expect(timeRecord).toContainText('완료');
+    await expect(timeRecord).toContainText('소요');
 
-    const dateTimes = ownCard.locator('dd').filter({ hasText: KST_DATETIME_PATTERN });
+    const dateTimes = timeRecord.locator('dd').filter({ hasText: KST_DATETIME_PATTERN });
     await expect(dateTimes).toHaveCount(2);
-    await expect(ownCard).toContainText('1분 미만');
+    await expect(timeRecord).toContainText('1분 미만');
 
     // 완료 후 상태 변경 버튼 미표시
     await expect(ownCard.getByRole('button', { name: '진행 시작' })).toHaveCount(0);
