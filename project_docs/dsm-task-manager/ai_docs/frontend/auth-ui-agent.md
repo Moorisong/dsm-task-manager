@@ -17,10 +17,10 @@
 src/app/
 ├── page.tsx                              # Server Component: getCurrentUser() → redirect('/tasks' | '/login')
 ├── login/
-│   ├── page.tsx                          # Server Component: 인증 시 redirect('/tasks'), 아니면 <LoginForm />
+│   ├── page.tsx                          # Server Component: 인증 시 redirect('/tasks'), 아니면 <LoginForm initialSessionExpired />
 │   └── login-form.tsx                    # 'use client' LoginForm (입력값·오류·제출 상태 소유)
 └── (protected)/
-    ├── layout.tsx                        # 미인증 시 redirect('/login?reason=expired'?) — web-common 연동
+    ├── layout.tsx                        # 미인증 시 redirect('/login?reason=session-expired') — web-common 연동
     └── dashboard/page.tsx                # (dashboard-ui) role !== 'ADMIN' → redirect('/tasks')
 ```
 
@@ -28,16 +28,17 @@ src/app/
 1. **login-form.tsx 소유 상태:** `username`, `password`, `errorMessage`, `fieldErrors`, `isSubmitting`.
 2. **제출 흐름:**
    1) `isSubmitting`이면 즉시 return(중복 제출 차단).
-   2) `loginSchema.safeParse({ username, password })` (`src/shared/auth/login.schema.ts` 재사용 — **password trim 금지**). 실패 시 `fieldErrors` 표시, **입력값 보존**.
+   2) `loginSchema.safeParse({ username, password })` (`src/shared/auth/login.schema.ts` 재사용 — **password trim 금지**). 실패 시 `fieldErrors` 표시, 첫 오류 필드(`username` 우선, 아니면 `password`)로 포커스 이동 및 **입력값 보존**.
    3) `signIn('credentials', { username, password, redirect: false })` 호출.
    4) 결과 처리:
-      - 성공(`!res.error`) → `router.replace('/tasks')` 및 `router.refresh()`.
-      - `res.code === 'rate_limited'` 또는 429 → "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+      - 성공(`!result?.error && result?.ok`) → `router.replace('/tasks')` 및 `router.refresh()`.
+      - `result?.code === 'rate_limited'` 또는 `429` → "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
       - 그 외 오류 → "아이디 또는 비밀번호를 확인해 주세요." (계정 존재 여부 비노출).
-   5) 실패 시 **입력값 유지(단, 비밀번호 유지 여부는 실패 시 입력 보존 원칙 적용)**, `isSubmitting = false`.
-3. **세션 만료 쿼리:** `?reason=session-expired`가 전달되면 로그인 폼 상단에 "세션이 만료되었습니다. 다시 로그인해 주세요." 안내 표시.
-4. **접근성:** `<form noValidate>` + `<label htmlFor>` + `autoComplete="username"` / `"current-password"`, 오류 영역 `role="alert"`.
-5. **⚠️ Auth.js 429 전달 확인:** `auth-agent`와 동일하게, 클라이언트 `signIn()`이 서버 429/`CredentialsSignin` code를 정확히 전달하는지 구현 시 확인한다.
+      - 예외(`catch`) → `API_ERROR_MESSAGES.INTERNAL` 표시.
+   5) 실패 시 아이디·비밀번호 입력값 모두 유지, `isSubmitting = false`.
+3. **세션 만료 쿼리:** `LoginPage`가 `?reason=session-expired`를 파싱해 `initialSessionExpired` prop으로 전달하며, 로그인 오류(`errorMessage`)가 없을 때 로그인 폼 상단에 "세션이 만료되었습니다. 다시 로그인해 주세요." 안내 표시.
+4. **접근성:** `<form noValidate>` + `<label htmlFor>` + `autoComplete="username"` / `"current-password"`, 오류 영역 `role="alert"`. 각 입력 필드 `onChange` 시 해당 필드 오류를 즉시 해제하며 `aria-invalid`·`aria-describedby`로 오류 메시지 ID를 연결한다.
+5. **Auth.js 429 전달:** `src/app/api/auth/[...nextauth]/route.ts`에서 `x-auth-return-redirect: 1` 처리 및 `code=rate_limited` 응답의 429 JSON 매핑을 구현해 클라이언트 `signIn()` 결과에 전달한다.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.

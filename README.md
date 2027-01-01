@@ -15,7 +15,7 @@
 | 인증 및 권한 관리 | 관리자·일반 사용자 역할별 접근 제어 |
 | 업무 관리 | 업무 등록, 수정, 삭제 및 담당자 배정 |
 | 진행 상태 관리 | 미진행 → 진행중 → 완료 |
-| 업무 조회 | 담당자별·상태별 필터 및 내 업무 조회 |
+| 업무 조회 | 담당자별(본인 포함)·상태별 필터 및 정렬 조회 |
 | 완료 알림 | Discord Webhook 연동 |
 | 소요 시간 기록 | 업무 시작부터 완료까지의 시간 기록 |
 | 대시보드 | 담당자별 업무량 및 진행 현황 확인 |
@@ -44,6 +44,28 @@
 - 서버 측 권한 검증 및 데이터 무결성
 - 단위·통합·E2E 테스트
 - 코드·테스트·문서 3-Way 동기화
+
+## 로컬 실행 및 주요 스크립트
+
+필수 환경변수(`DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`)와 선택 환경변수(`DISCORD_WEBHOOK_URL`)를 `.env`에 설정합니다. 초기 시드 실행 시에는 `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD`를 별도로 주입합니다. (자세한 환경변수 및 운영 설정은 [인프라·운영 문서](./project_docs/dsm-task-manager/human_docs/infra/dsm-task-manager-infra.md) 참고)
+
+```bash
+npm ci
+npm run db:generate
+npx prisma migrate deploy
+npm run db:seed       # 초기 계정 생성 (환경변수 주입 필요)
+npm run dev           # 개발 서버 (127.0.0.1:3100)
+```
+
+| 스크립트 | 설명 |
+| --- | --- |
+| `npm run build` | Prisma Client 생성 및 프로덕션 빌드 |
+| `npm run start` | 프로덕션 빌드 서버 실행 |
+| `npm run lint` | ESLint 검사 (`--max-warnings=0`) |
+| `npm run typecheck` | TypeScript 타입 검사 |
+| `npm run format:check` | Prettier 포맷 검사 |
+| `npm test` / `npm run test:unit` / `npm run test:integration` | Vitest 단위·통합 테스트 |
+| `npm run test:e2e` | Playwright E2E 테스트 |
 
 ## 프로젝트 문서
 

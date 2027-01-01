@@ -17,7 +17,7 @@
 ```text
 src/
 ├── app/
-│   ├── layout.tsx                        # 루트 레이아웃, metadata/viewport, <ToastProvider />
+│   ├── layout.tsx                        # 루트 레이아웃, metadata(robots: noindex/nofollow)/viewport, <ToastProvider />
 │   ├── icon.svg                          # 파비콘
 │   ├── globals.css                       # Tailwind v4 + 화이트/블루 디자인 토큰
 │   └── (protected)/layout.tsx            # 서버 세션 확인(미인증 → /login?reason=session-expired) + 세션 만료 배너·헤더·본문·푸터
@@ -29,9 +29,9 @@ src/
 │   └── ui/                               # 필요한 shadcn/ui 컴포넌트만 생성 (button, card, input, label, dialog, select[커스텀 화살표], textarea; 버튼 sm h-8/md h-10/lg h-11)
 └── lib/
     ├── api/
-    │   ├── axios-client.ts               # apiClient (READ_TIMEOUT_MS=10000, WRITE_TIMEOUT_MS=15000)
-    │   └── api-error.ts                  # parseApiError(err) → NormalizedApiError
-    ├── constants/ui.constants.ts         # STATUS_META Map, APP_NAME, ROUTE_PATHS
+    │   ├── axios-client.ts               # apiClient (기본 timeout: READ_TIMEOUT_MS), SESSION_EXPIRED_EVENT
+    │   └── api-error.ts                  # parseApiError(err), isCanceledError(err) → NormalizedApiError
+    ├── constants/ui.constants.ts         # STATUS_META Map, STATUS_ACTION_LABEL Map, APP_NAME, ROUTE_PATHS, LOGIN_SESSION_EXPIRED_PATH, SESSION_EXPIRED_QUERY_KEY, SESSION_EXPIRED_QUERY_VALUE, READ_TIMEOUT_MS=10000, WRITE_TIMEOUT_MS=15000, AUTH_ERROR_MESSAGES, API_ERROR_MESSAGES, TASK_MESSAGES
     └── utils.ts                          # cn() 클래스 병합 유틸
 ```
 
@@ -41,7 +41,7 @@ src/
    - `baseURL: ''`, `headers: { 'Content-Type': 'application/json' }`, 기본 `timeout: READ_TIMEOUT_MS`.
    - 변경 요청 헬퍼 또는 각 호출에서 `timeout: WRITE_TIMEOUT_MS` 명시. 자동 재시도 인터셉터 금지.
    - 응답 인터셉터: `401`이면 로그인 화면 안내 트리거(콜백/이벤트)만 수행하고 **입력 상태를 파괴하는 강제 즉시 이동은 피함** — 사용자가 재로그인 안내를 인지하고 `/login`으로 이동할 수 있게 처리.
-3. **api-error.ts:** Axios 에러 → `{ status, code, message, fieldErrors?, isNetworkError, isTimeout }` 정규화. 응답 본문이 `{ code, message, fieldErrors }`가 아닌 500/네트워크/타임아웃 오류는 기본 안내 문구로 변환.
+3. **api-error.ts:** Axios 에러 → `{ status, code, message, fieldErrors?, isNetworkError, isTimeout }` 정규화. 5xx(`status >= 500`) 응답은 본문 메시지와 무관하게 항상 기본 안내 문구로 치환하며, 비정형 응답·네트워크·타임아웃 오류도 기본 안내 문구로 변환한다.
 4. **AppHeader:** Server Layout에서 전달받은 `{ displayName, role }` Props 수신.
    - 메뉴: 서비스명(`ROUTE_PATHS.TASKS`), 업무 목록, **`role === 'ADMIN'`일 때만 대시보드**.
    - 로그아웃 버튼 클릭 중 비활성화(`isLoggingOut`), `signOut({ redirectTo: '/login' })` 호출, 실패 시 오류 토스트.

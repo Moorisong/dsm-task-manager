@@ -18,8 +18,8 @@
 prisma/
 ├── schema.prisma
 ├── migrations/
-│   ├── <ts>_init/migration.sql            # prisma migrate dev 생성
-│   └── <ts>_task_constraints/migration.sql # --create-only 후 CHECK SQL 수기 작성
+│   ├── 20261229000000_init/migration.sql            # prisma migrate dev 생성
+│   └── 20261229000001_task_constraints/migration.sql # --create-only 후 CHECK SQL 수기 작성
 ├── seed.ts                                # 재실행 안전 seed 진입점
 └── seed-accounts.ts                       # 제출용 계정 정의(아이디·표시명·역할, 비밀번호 env 키)
 src/server/db/prisma.ts                    # PrismaClient 단일 인스턴스 ('server-only')
@@ -27,7 +27,7 @@ tests/support/db.ts                        # 테스트 DB 식별 가드·초기�
 ```
 
 ### 🛠️ 개발 단계
-1. **schema.prisma** (Prisma 버전에 따라 datasource URL은 `prisma.config.ts`로 이동할 수 있음 — 설치 버전 확인)
+1. **schema.prisma** (Prisma 6 `^6.16.2`, `schema.prisma` 내 `url = env("DATABASE_URL")` 사용)
 ```prisma
 generator client { provider = "prisma-client-js" }
 datasource db { provider = "postgresql" url = env("DATABASE_URL") }
@@ -74,16 +74,16 @@ ALTER TABLE "Task" ADD CONSTRAINT "Task_status_timestamps_check" CHECK (
 );
 ALTER TABLE "Task" ADD CONSTRAINT "Task_version_nonnegative_check" CHECK ("version" >= 0);
 ```
-4. **prisma.ts:** `globalThis` 캐시로 개발 HMR 중복 인스턴스 방지. 쿼리 로그는 운영에서 비활성(메모·비밀정보 로그 금지).
-5. **날짜 변환 규칙 (api-common `shared/time/date-only.ts`와 연동):** 저장 시 `new Date(`${dueDate}T00:00:00.000Z`)`, 응답 시 `date.toISOString().slice(0, 10)`. 로컬 시간대 API(`getDate()` 등) 사용 금지.
+4. **prisma.ts:** `globalThis` 캐시로 개발 HMR 중복 인스턴스 방지. 쿼리 로그는 전 환경에서 비활성(운영 `['error']`, 비운영 `['warn', 'error']` — 메모·비밀정보 로그 금지).
+5. **날짜 변환 규칙 (api-common `src/shared/time/date-only.ts`와 연동):** 저장 시 `fromDateOnlyString()`(`new Date(0)` 후 `setUTCFullYear`·`setUTCHours(0, 0, 0, 0)`), 응답 시 `toDateOnlyString()`(`getUTCFullYear`·`getUTCMonth`·`getUTCDate` 패딩 조합). 로컬 시간대 API(`getDate()` 등) 사용 금지.
 6. **seed.ts:**
    - `seed-accounts.ts`에 `{ username, displayName, role, passwordEnvKey }[]` 정의. **확정:** `admin`(관리자, `ADMIN`, `SEED_ADMIN_PASSWORD`), `user1~user7`(담당자 1~담당자 7, `USER`, `SEED_USER_PASSWORD`). 자동화 테스트 fixture(`admin_a`, `user_b`, `user_c`, `user_d`)와 분리.
    - 필요한 env 미설정 또는 UTF-8 72바이트 초과 시 즉시 실패(명확한 오류, 비밀번호 값은 출력 금지).
-   - `auth-agent`의 `hashPassword()`로 해시. 존재 계정은 `upsert({ update: {} })` 또는 존재 확인 후 skip — **기존 계정·업무를 삭제·덮어쓰지 않음**.
-   - `package.json`의 Prisma seed 설정으로 `npx prisma db seed` 실행.
+   - `password.ts`가 `server-only`이므로 CLI 시드(`tsx prisma/seed.ts`)에서는 `seed.ts` 내부에 동일 정책(`BCRYPT_COST = 10`, UTF-8 72바이트 상한 검증)을 정의하고 `bcrypt.hash`를 직접 호출한다. 존재 계정은 `upsert({ update: {} })`로 처리 — **기존 계정·업무를 삭제·덮어쓰지 않음**.
+   - `package.json` 스크립트(`npm run db:seed`) 또는 Prisma seed 설정(`npx prisma db seed`)으로 실행.
 7. **tests/support/db.ts:**
    - `assertTestDatabase()`: `DATABASE_URL`의 DB 이름이 `_test`로 끝나지 않거나 운영 URL과 같으면 throw. 모든 초기화 함수 첫 줄에서 호출.
-   - `resetDatabase()`: `TRUNCATE "Task", "User" RESTART IDENTITY CASCADE` (테스트 DB 한정).
+   - `resetDatabase()`: `TRUNCATE TABLE "Task", "User" RESTART IDENTITY CASCADE` (테스트 DB 한정).
    - fixture 생성기: 관리자 A, 일반 B/C, 업무 없는 D, 각 상태 업무(CHECK 충족 시각 포함). 테스트마다 고유 데이터 생성.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건

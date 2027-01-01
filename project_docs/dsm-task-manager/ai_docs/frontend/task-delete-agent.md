@@ -24,10 +24,10 @@ src/app/(protected)/tasks/
    - Axios DELETE body 전달: `apiClient.delete('/api/tasks/' + target.id, { data: { version: target.version }, timeout: WRITE_TIMEOUT_MS })`.
    - 성공(204) → 토스트("업무가 삭제되었습니다.") → `await onDeleted()` → `onClose()` (목록 재조회 실패는 별도 토스트로 구분 안내).
    - `404` → "이미 삭제되었거나 존재하지 않는 업무입니다." → `onDeleted()` → `onClose()`.
-   - `409` → "다른 사용자가 업무를 수정했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요." → `needsRefreshClose = true`로 재삭제 버튼 비활성화 → `await onDeleted()` (자동 삭제 재시도 금지).
+   - `409` → "다른 사용자가 업무를 수정했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요." → `needsRefreshClose = true`로 재삭제 버튼 비활성화(오류 배너 내 보조 안내 `최신 목록을 확인한 뒤 다시 시도해 주세요.` 표시) → `await onDeleted()` (자동 삭제 재시도 금지).
    - `401` → 재로그인 안내. `403` → 서버 메시지 우선 표시(`parsed.message || AUTH_ERROR_MESSAGES.FORBIDDEN`).
-   - 불확실 오류(네트워크/타임아웃/`status === null`/500+) → `needsRefreshClose = true`로 재삭제 버튼 비활성화 + `await onDeleted()`로 목록 갱신.
-4. **접근성:** `role="alertdialog"`, 대상 업무명을 본문에 텍스트로 명시, 파괴적 버튼(`destructive` 스타일), 취소 버튼 기본 포커스 권장, Esc로 닫기(요청 중 닫기 차단).
+   - 불확실 오류(네트워크/타임아웃/`status === null`/500+) → `needsRefreshClose = true`로 재삭제 버튼 비활성화(보조 안내 동일 표시) + `await onDeleted()`로 목록 갱신.
+4. **접근성:** `role="alertdialog"`, 대상 업무명을 본문에 텍스트로 명시, 파괴적 버튼(`destructive` 스타일), 취소 버튼 기본 포커스(`onOpenAutoFocus`), Esc로 닫기(요청 중 `hideCloseButton`으로 닫기 버튼 숨김 및 `onEscapeKeyDown`·`onInteractOutside` 닫기 차단).
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.

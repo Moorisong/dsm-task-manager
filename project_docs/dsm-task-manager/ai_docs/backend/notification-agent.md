@@ -15,14 +15,14 @@
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
 src/server/notifications/
-├── notification.constants.ts   # DISCORD_TIMEOUT_MS=3000, DISCORD_SENDER_USERNAME, DISCORD_COMPLETED_COLOR, NOTIFY_ERROR_CODE, NOTIFICATION_MESSAGE_LABEL
+├── notification.constants.ts   # DISCORD_TIMEOUT_MS=3000, NOTIFY_ACTION, DISCORD_SENDER_USERNAME, DISCORD_COMPLETED_COLOR, NOTIFY_ERROR_CODE, NOTIFICATION_MESSAGE_LABEL
 ├── completion-message.ts       # buildCompletionMessage(payload) — 순수 함수 (Discord Embed + escapeDiscordMarkdown)
 └── discord-notifier.ts         # notificationTransport, notifyTaskCompleted(payload, deps?) : Promise<'sent' | 'failed'>
 ```
 
 ### 🛠️ 개발 단계
 1. **payload 타입:** `{ taskId: string; title: string; assigneeName: string; completedAt: string; elapsedSeconds: number }` — memo 필드를 **타입에 두지 않음**(실수 전송 차단).
-2. **buildCompletionMessage:** `shared/time/format.ts`의 `formatKstDateTime`, `formatElapsed` 사용. 사용자 입력(`title`, `assigneeName`)은 `escapeDiscordMarkdown`으로 이스케이프한다.
+2. **buildCompletionMessage:** `src/shared/time/format.ts`의 `formatKstDateTime`, `formatElapsed` 사용. 사용자 입력(`title`, `assigneeName`)은 `escapeDiscordMarkdown`으로 이스케이프한다.
 ```json
 {
   "username": "DSM Task Manager",
@@ -50,7 +50,7 @@ src/server/notifications/
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
 - **I10 알림:** 완료 커밋 이후 정확히 1회 전송, 중복 완료 시 추가 발송 없음, 본문에 `allowed_mentions.parse=[]` 포함·`@everyone` 업무명이 멘션으로 해석되지 않음, 메모 미포함, HTTP 500 응답·3초 타임아웃(가상 지연) 시 업무 완료 유지 + `notification='failed'`, 자동 재시도 없음(fetch 호출 1회), 로그에 웹훅 URL 미포함.
-- **단위(buildCompletionMessage):** 업무명·담당자·KST 완료 시각·경과 시간만 포함.
+- **U05(buildCompletionMessage):** 업무명·담당자·KST 완료 시각·경과 시간만 포함.
 - **M02(수동):** 실제 테스트 채널에서 알림 내용·중복 방지·웹훅 교체 절차 확인.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.
 
