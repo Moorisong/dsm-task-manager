@@ -41,7 +41,7 @@
 ### 2.2 통합 작업 완료 게이트 (코드·실행 설정 변경)
 
 - 단위·통합 테스트는 `npm test` 1회로 실행하거나 `npm run test:unit` + `npm run test:integration`으로 각각 1회 실행한다. 두 방식의 중복 실행은 금지한다.
-- 실 PostgreSQL 테스트는 동일 DB 초기화 충돌을 피하도록 파일 단위 직렬 실행한다. Playwright 역시 현재의 단일 DB·단일 worker 설정을 유지한다.
+- 실 PostgreSQL 테스트는 동일 DB 초기화 충돌을 피하도록 파일 단위 직렬 실행한다. Playwright 역시 현재의 단일 DB·단일 worker 설정(`127.0.0.1:3101`)을 유지한다.
 - `npm run format:check`, `npm run lint`(경고 0), `npm run typecheck`, `npm run build`를 실행하고, **최신 빌드가 준비된 후** `npm run test:e2e`를 1회 실행한다. 다른 서버를 재사용하지 않는다.
 - 자동화가 이미 검증한 화면 경로를 별도 수동 검증으로 그대로 반복하지 않는다. 변경된 화면의 시각적 결과, 자동화가 검증하지 못한 실제 접근성·외부 연동 및 운영 환경은 별도 확인한다.
 - 최종 검증 후 실행 동작에 영향을 주는 변경이 있으면 기존 검증 결과를 재평가하고 사용자 요청 범위에서 재검증한다. 전체 완료 판정 및 운영 배포에는 최신 코드의 전체 게이트 통과가 필요하다. 문서만 동기화한 경우에는 검증 근거와 코드 일치 여부를 확인한다.
@@ -72,7 +72,7 @@
 | **I02** | 권한 | 모든 보호 API의 미인증 접근 401 거부. 일반 사용자의 등록·수정·삭제·집계 403. 전체/담당자별 조회 200 허용. 일반 사용자 본인 업무 상태 변경 200, 타인 업무 403. 관리자 전체 권한 허용 |
 | **I03** | 등록 | 필수 입력·실제 담당자로 `201` 및 `PENDING`·`version 0`·시각 `null` 저장. 잘못된 입력·없는 담당자·추가 필드·**KST 기준 과거 마감일** `400` 및 DB 무변경 |
 | **I04** | 목록·상세 | 전체/담당자 필터 일치, 마감일→ID 정렬, 빈 목록 `200`, 없는/삭제 업무 `404`, 목록·상세 `TaskDetail` DTO 정확성 및 민감 필드(`passwordHash`, `requestId`, `deletedAt`) 제외 |
-| **I05** | 수정·재배정 | 모든 상태(PENDING/IN_PROGRESS/COMPLETED) 관리자 수정 허용. 상태·시간 보존, `version` +1. 이전 담당자 상태 변경 권한 즉시 상실(403), 새 담당자 권한 획득(200). **마감일 정책(`i05-due-date-policy.test.ts`):** 과거로 변경 `400`, 이미 만료된 업무의 기존 날짜 유지 수정·오늘/미래 변경·상태 변경 `200` |
+| **I05** | 수정·재배정 | 모든 상태(PENDING/IN_PROGRESS/COMPLETED) 관리자 수정 허용. 상태·시간 보존, `version` +1. 이전 담당자 상태 변경 권한 즉시 상실(403), 새 담당자 권한 획득(200). **마감일 정책(`tests/integration/i05-due-date-policy.test.ts`):** 과거로 변경 `400`, 이미 만료된 업무의 기존 날짜 유지 수정·오늘/미래 변경·상태 변경 `200` |
 | **I06** | 삭제 | 모든 상태에서 `204` 및 논리 삭제(`deletedAt` 기록, 원본 보존). 목록·상세·집계 제외. 이후 수정·삭제·상태 변경 `404` |
 | **I07** | 상태·시간 | 서버 시각 기록(`startedAt`/`completedAt`), 완료 경과 시간 계산. 중복·역행·건너뛰기 `409` 및 기존 시각·version 보존 |
 | **I08** | 중복 등록 | 동일 `requestId` 동시 요청 시 업무 1개만 생성. 동일 내용·`version 0`·미삭제 재확인 `200`. 다른 내용·삭제·`version` 증가(원래 내용 복원 포함) 후 충돌 `409` |
@@ -106,7 +106,7 @@ M01의 자동화 미검증 UI·접근성 항목은 해당 변경/최종 검수�
 | :-- | :-- | :-- |
 | **M01** | UI·접근성 | PC 및 모바일 기본 화면 정상. 키보드 탐색·모달 포커스 복원·스크롤 복원. 로딩/빈 목록/오류 메시지 및 재배정 안내 확인 |
 | **M02** | Discord 실연동 | 실제 테스트 Discord 채널에서 완료 알림 내용(업무명·담당자·완료 시각·경과 시간, 메모 미포함)·중복 방지·웹훅 교체 절차 확인 |
-| **M03** | 운영 배포·격리 | 외부 HTTPS, 쿠키 보안 속성(`Secure`·`HttpOnly`·`SameSite`), 내부 앱(3100)/DB(5433) 포트 외부 차단, 기존 하루 서비스 정상 동작, DSM만 재시작 후 데이터 영속성 |
+| **M03** | 운영 배포·격리 | 외부 HTTPS, 쿠키 보안 속성(`Secure`·`HttpOnly`·`SameSite`), 내부 앱(3002)/DB(5433) 포트 외부 차단, 기존 하루 서비스 정상 동작, DSM만 재시작 후 데이터 영속성 |
 | **M04** | 백업·보안·절차 | 테스트 DB 백업 복원, 제출용·자동화 테스트 계정 및 운영 DB 분리, 운영 계정 권한 분리·비밀정보 파일 권한(`0600`)·로그 마스킹, 배포 및 복구 절차 확인. **기존 서비스 장애 유발 시험 금지** |
 
 ---
@@ -115,7 +115,7 @@ M01의 자동화 미검증 UI·접근성 항목은 해당 변경/최종 검수�
 
 - 기존 승인 시나리오 U04/I01/I09/I10의 구현 검증 시 동시 인증 슬롯 해제 및 제한 우회 방지, 갱신 커밋 직후 후속 수정·삭제가 발생해도 성공 DTO와 완료 알림이 갱신 시점 결과를 유지하는지 확인한다. 기존 기대 결과와 28개 ID는 유지하며 신규 테스트 범위가 필요하면 중앙 규칙에 따라 별도 승인을 받는다.
 
-- 28개 시나리오 ID는 검증 범위이며 실제 테스트 함수 수와 동일하지 않다.
+- 기존 28개 시나리오 ID와 승인 U05·U06은 검증 범위이며 실제 테스트 함수 수와 동일하지 않다.
 - 정상·예외·경계 조건별 예상 결과를 **모두 충족해야 PASS**. 실패 시 재현 조건·원인·수정·재검증 결과를 기록한다.
 - 미실행·환경 제약은 **BLOCKED**로 구분한다. 필수 4개·선택 3개 기능 모두 검증 대상이며 미완료는 제출 시 명시한다.
 
@@ -124,14 +124,25 @@ M01의 자동화 미검증 UI·접근성 항목은 해당 변경/최종 검수�
 | U01~U04 (+U05) | 로컬 macOS · Node v25.4.0 · Vitest 3.2.7 | **PASS** | `npm run test:unit` — 5개 파일, 25/25 PASS (KST 마감일 정책 경계 포함) |
 | I01~I14 | 로컬 macOS · PostgreSQL 16 (`dsm_test`) · Vitest 3.2.7 | **PASS** | `npm run test:integration` — 13개 파일, 40/40 PASS (`i05-due-date-policy.test.ts` 포함) |
 | E01~E06 | 로컬 macOS · Chromium · `next start` (`dsm_test`) · Playwright 1.66 | **PASS** | `npm run test:e2e` — 8개 spec, 18/18 PASS (클린 빌드 후 직렬 실행, 카드형 UI·N+1 차단·메모 정책 포함) |
-| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | 기존 QA에서 PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(당시 `120px`/`96px`)·스크롤·가로 넘침 실측 확인. 현재 코드는 기본 메모 2줄 높이(40px), 빈 메모 공백, 펼치면 최대 144px이며 카드 높이·회색 액션 스타일 변경 이후 실측은 별도 확인 필요. 홈서버 읽기 전용 보안 점검(`HTTP 301→HTTPS 200`, `127.0.0.1:3100`/`5433` 격리, `.env.production` `0600`, `database/` `0700`, 기존 서비스 11개 프로세스 무중단) 완료. 공개 HTTPS 주소는 README와 일치하며 2026-12-30 이전 검수에서 접속 확인. Discord 연동은 구현되어 있으나 실제 알림 발송·웹훅 교체 등 M02와 `sudo ufw status` 등 미확인 항목은 별도 수동 검증 필요 |
+| M01~M04 | 일부 로컬 브라우저 QA / 홈서버 배포 환경 | **BLOCKED** | 기존 QA에서 PC(1280×800)·모바일(390×844) 카드형 UI·메모 높이(당시 `120px`/`96px`)·스크롤·가로 넘침 실측 확인. 현재 코드는 기본 메모 1줄 높이(20px) 말줄임, 빈 메모 영역·여백 제거, 펼치면 최대 144px이며 카드 높이·파스텔 상태/회색 관리 아이콘 스타일 변경 이후 실측은 별도 확인 필요. 홈서버 읽기 전용 보안 점검(`HTTP 301→HTTPS 200`, `.env.production` `0600`, `database/` `0700`, 기존 서비스 11개 프로세스 무중단) 완료. 2026-12-31 읽기 전용 SSH·`sudo` 재검수에서 `dsm-task-manager` PM2 `online fork_mode instances=1 PORT=3002`, `pm2-ksh.service` 활성, 운영자 계정(`ksh`) 공용 실행, 배포 소스(`src/`·`prisma/`) 저장소 해시 일치, `127.0.0.1:3002`·`127.0.0.1:5433` 리스닝, `postgresql-14` `14.25-0ubuntu0.22.04.2`(`jammy-security/main`) 최신 패키지 적용, `pg_hba.conf` 로컬(`local`/`peer`)·루프백(`127.0.0.1/32`·`::1/128`, `scram-sha-256`) 전용 확인, Nginx `sites-enabled/dsm-task-manager` 활성화·`sudo nginx -t` 통과(`http://dsm-task.harooo.co.kr/login` 301 → `https://dsm-task.harooo.co.kr/login` HTTP/2 200 직접 확인), `sudo ufw status verbose` 확인(`5433/tcp` 기본 차단, `3002/tcp`·`3000:3100/tcp`는 `ALLOW IN Anywhere` 규칙 존재 — 앱은 `127.0.0.1:3002` 루프백 바인딩), `dsm_prod` 단일 계정(`dsm_app`, `public` `CREATE` 권한 보유)으로 `DATABASE_URL`·`MIGRATION_DATABASE_URL` 공용 사용, 사용자 `crontab -l`·`root` crontab(`no crontab for root`)·`/etc/cron.*`·systemd timer 내 DSM 백업 스케줄 없음, `DSM_BACKUPS` 내 초기 덤프(`dsm_dev_migration.sql`, `0600`) 1개만 존재, 시스템 기본 Nginx/PostgreSQL logrotate만 활성(`pm2-logrotate` 없음)을 확인. 최신 UI 실측·접근성(M01), Discord 실제 알림 발송·웹훅 교체(M02), 외부망 기준 포트 차단·쿠키 보안 속성·DSM 재시작 영속성 수동 QA(M03), 테스트 DB 복원·운영 계정 분리/DDL 거부 검증(M04)은 BLOCKED 상태로 별도 수동 검증 필요 |
 
-**2026-12-30 UX 개선:** 위 PASS는 기존 버전 기록이다. U06 신규·E03/E05 변경 테스트(메모 넘침/화면 크기/수정 후 버튼 재판단, 카드 높이/빈 메모 공백/아이콘 접근성 포함)는 작성 완료, 자동화 실행 및 현재 코드 회귀 검증 대기. 운영 배포 전 전체 검증 필요.
+**2026-12-30 UX 개선:** 위 PASS는 기존 버전 기록이다. U06 신규·E02/E03/E05 변경 테스트(메모 넘침/화면 크기/수정 후 버튼 재판단, 카드 높이/빈 메모 영역 제거/아이콘 접근성 포함)는 작성 완료, 자동화 실행 및 현재 코드 회귀 검증 대기(현재 저장소 기준: `tests/unit` 6개 파일 28건, `tests/integration` 13개 파일 40건, `tests/e2e` 8개 spec 19건). 운영 배포 전 전체 검증 필요.
 
 ## 8. 종합 보안 검증 및 의존성 리스크 수용 기록 (2026-12-29)
 
 - **보안 자동화 테스트:** 단위 `u04` **5/5 PASS**, 통합 8개 파일(`i01`, `i02`, `i07~i10`, `i12`, `i13~i14`) **27/27 PASS**.
-- **정적·비밀정보 스캔:** 위험 패턴(`dangerouslySetInnerHTML`, `innerHTML`, `eval`, `$queryRawUnsafe`, `$executeRawUnsafe`, 웹훅 URL 하드코딩), `console.log`/`dir`, Git 추적 `.env*` 파일 모두 **0건**.
+- **정적·비밀정보 스캔:** 프로덕션 코드(`src/`, `prisma/`) 기준 위험 패턴(`dangerouslySetInnerHTML`, `innerHTML`, `eval`, `$queryRawUnsafe`, `$executeRawUnsafe`, 웹훅 URL 하드코딩), `console.log`/`dir`, Git 추적 `.env*` 파일 모두 **0건** (테스트 DB 초기화 전용 헬퍼 `tests/support/db.ts`의 `TRUNCATE`용 `$executeRawUnsafe`는 `assertTestDatabase()` 가드 보호 대상으로 제외).
 - **의존성 보안(`npm audit --omit=dev`):** Critical **0건**, High **6건**(`prisma`, `@prisma/config`, `deepmerge-ts`, `effect`, `postcss`, `zod`), Moderate **1건**(`next`).
   - **결정(리스크 수용):** 7건 모두 메이저 버전 업그레이드(`prisma@7.10.1`, `next@16.5.3`, `zod@4.6.7`)에서만 패치 가능해 Breaking Change 위험이 크므로, 현 안정 버전(`next 15`, `prisma 6`, `zod 3`)을 유지하고 추후 별도 마이그레이션 작업으로 관리한다.
+
+## 9. 테스트 파일·헬퍼·실행 설정 매핑
+
+| 구분 | 경로 | 건수 / 핵심 설정 |
+| :-- | :-- | :-- |
+| 단위 (`tests/unit/`, 6개 파일) | `u01-validation.test.ts` (7), `u02-task-status.test.ts` (3), `u03-time.test.ts` (5), `u04-login-rate-limiter.test.ts` (5), `u05-pure-helpers.test.ts` (5), `u06-task-list-ui.test.ts` (3) | 총 28건 |
+| 통합 (`tests/integration/`, 13개 파일) | `i01-auth.test.ts` (6), `i02-permissions.test.ts` (3), `i03-task-create.test.ts` (3), `i04-task-query.test.ts` (3), `i05-due-date-policy.test.ts` (2), `i05-i06-task-update-delete.test.ts` (3), `i07-i09-status-concurrency.test.ts` (4), `i08-idempotency.test.ts` (2), `i09-status-snapshot.test.ts` (3), `i10-notification.test.ts` (2), `i11-dashboard.test.ts` (2), `i12-db-integrity.test.ts` (3), `i13-i14-security-errors.test.ts` (4) | 총 40건 |
+| E2E (`tests/e2e/`, 8개 spec + 헬퍼 1개) | `e01-admin-crud.spec.ts` (1), `e02-user-flow.spec.ts` (1), `e03-dashboard.spec.ts` (1), `e04-errors-conflict.spec.ts` (6), `e04-uncertainty.spec.ts` (2), `e05-async-isolation.spec.ts` (4), `e05-mobile-a11y.spec.ts` (2), `e06-session-xss.spec.ts` (2), `helpers.ts` | 총 19건 |
+| 공용 지원 (`tests/support/`, 5개) | `date.ts`, `db.ts`, `empty.ts`, `http.ts`, `setup-env.ts` | DB 가드·fixture·HTTP/날짜/환경 헬퍼 |
+| Vitest 설정 | `vitest.config.ts` | `environment: 'node'`, `fileParallelism: false`, `hookTimeout: 30_000`, `testTimeout: 30_000`, `NODE_ENV: 'test'` |
+| Playwright 설정 | `playwright.config.ts` | `baseURL: http://127.0.0.1:3101`, `workers: 1`, `fullyParallel: false`, `retries: 0`, `timeout: 30_000`, `webServer.reuseExistingServer: false`, `webServer.timeout: 60_000`, `.env.test` + `next start` |
 

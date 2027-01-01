@@ -15,12 +15,12 @@
 
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
-src/app/api/tasks/[id]/status/route.ts   # PATCH → withApiHandler({ access:'user', mutation:true, action:'CHANGE_TASK_STATUS' })
+src/app/api/tasks/[id]/status/route.ts   # PATCH → withDynamicApiHandler({ access:'user', mutation:true, action:'CHANGE_TASK_STATUS' })
 src/server/tasks/
 ├── clock.ts                             # export const clock = { now: () => new Date() } (테스트에서 교체 가능)
-└── task-status.service.ts               # changeTaskStatus({ id, status, version, user })
+└── task-status.service.ts               # changeTaskStatus({ id, status, version, user, requestId? })
                                          #   : Promise<{ task: TaskDetail; notification: NotificationResult }>
-(공유) src/shared/task/task-status.ts     # NEXT_STATUS, canTransition (api-common 소유)
+(공유) src/shared/task/task-status.ts     # TASK_STATUS, NEXT_STATUS, getPreviousStatus, canTransition (api-common 소유)
 (공유) src/shared/time/elapsed.ts         # computeElapsedSeconds (api-common 소유)
 ```
 
@@ -36,14 +36,14 @@ tx.task.updateMany({
 });
 ```
 4. **실패 판정(`count === 0`) — 순서 고정(동일 트랜잭션 내):** `tx.task.findUnique({ select: { assigneeId, deletedAt } })` → 없음/삭제 → `NOT_FOUND`(404) → 일반 사용자이고 `assigneeId !== user.id` → `FORBIDDEN`(403) → 그 외(version 불일치·잘못된 전이·중복 완료) → `CONFLICT`(409).
-5. **성공 후:** 동일 트랜잭션에서 `tx.task.findUnique({ select: TASK_SELECT })` 조회 및 `toTaskDetail(row)` 변환으로 갱신 시점 DTO를 확보하고 커밋한다. 커밋 후 재조회 금지. `status === 'COMPLETED'`인 경우에만 트랜잭션 외부에서 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds })`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
+5. **성공 후:** 동일 트랜잭션에서 `tx.task.findUnique({ select: TASK_SELECT })` 조회 및 `toTaskDetail(row)` 변환으로 갱신 시점 DTO를 확보하고 커밋한다. 커밋 후 재조회 금지. `status === 'COMPLETED'`인 경우에만 트랜잭션 외부에서 `notifyTaskCompleted({ taskId, title, assigneeName, completedAt, elapsedSeconds }, requestId !== undefined ? { requestId } : undefined)`(notification-agent) 호출 → 결과를 `notification`으로 반환. 진행 시작은 `null`.
    - 알림 함수는 예외를 던지지 않고 `'sent' | 'failed'`만 반환하는 계약.
 6. **route.ts:** `params.id` UUID 검증 → `parseJsonBody(changeStatusSchema)`(strict) → 서비스 호출 → `jsonOk({ task, notification })`.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
 - **[플랫폼 락]:** Prisma 조건부 `updateMany` 기반 원자성. 별도 락·큐·재시도 워커 금지.
-- **[하드코딩 금지]:** 전이 규칙은 공유 `NEXT_STATUS`와 파생 조회 함수으로만 판단(if-else 체인 금지).
+- **[하드코딩 금지]:** 전이 규칙은 공유 `NEXT_STATUS`와 파생 조회 함수로만 판단(if-else 체인 금지).
 - `new Date()` 직접 호출 금지 → `clock.now()` 사용. 클라이언트가 보낸 시각·상태 외 필드는 strict 스키마로 거부.
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오

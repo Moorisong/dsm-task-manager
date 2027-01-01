@@ -21,7 +21,7 @@ src/server/dashboard/
 ```
 
 ### 🛠️ 개발 단계
-1. **조회 (동일 시점 일관성):** `prisma.$transaction([ user.findMany(USER_SUMMARY_SELECT, 정렬 displayName→id), task.groupBy({ by: ['assigneeId','status'], where: { deletedAt: null }, _count: { _all: true } }) ])`.
+1. **조회 (동일 시점 일관성):** `prisma.$transaction([ user.findMany(USER_SUMMARY_SELECT, 정렬 displayName→id), task.groupBy({ by: ['assigneeId','status'], where: { deletedAt: null }, orderBy: [{ assigneeId: 'asc' }, { status: 'asc' }], _count: { _all: true } }) ])`.
 2. **aggregateWorkload (순수):**
    - 사용자별 초기값 `{ total:0, pending:0, inProgress:0, completed:0, remaining:0 }`.
    - `STATUS_TO_METRIC = new Map([['PENDING','pending'],['IN_PROGRESS','inProgress'],['COMPLETED','completed']])`로 카운트 누적.
@@ -39,6 +39,6 @@ src/server/dashboard/
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
 - **I11 집계:** 현재 담당자별 상태·잔여 건수 정확, 업무 없는 사용자 D 모든 지표 0, 삭제 업무 제외, 재배정 전후 팀 `total` 동일·이전 담당자 −1·신규 담당자 +1, `totals`가 담당자 합과 일치.
 - **I02:** 미인증 401, 일반 사용자 403, 관리자 200.
-- **단위(aggregateWorkload):** 빈 업무·단일 상태·혼합 상태 입력에서 `remaining = pending + inProgress` 유지 — I11과 중복되지 않는 경계(빈 사용자 목록 포함)만 작성.
+- **U05(aggregateWorkload):** 빈 업무·단일 상태·혼합 상태 입력에서 `remaining = pending + inProgress` 유지 — I11과 중복되지 않는 경계(빈 사용자 목록 포함)만 작성.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.
 

@@ -15,9 +15,9 @@
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
 src/app/(protected)/tasks/
-├── page.tsx                  # Server Component: currentUser + searchParams.assigneeId 전달
+├── page.tsx                  # Server Component: 미인증 시 /login?reason=session-expired 리다이렉트, metadata 설정, <Suspense>로 TasksWorkspace 래핑 및 currentUser·initialAssigneeId 전달
 ├── tasks-workspace.tsx       # 'use client' 조합 컨테이너 (필터·목록·모달·카드 액션 조합)
-├── task-route.constants.ts   # 라우트 공유 상수(ASSIGNEE_QUERY_KEY, TASKS_API_PATH, USERS_API_PATH) 및 상세 API 경로 빌더
+├── task-route.constants.ts   # 라우트 공유 상수·헬퍼(ASSIGNEE_QUERY_KEY, STATUS_QUERY_KEY, TaskStatusFilterValue, parseTaskStatusFilter, buildTasksHref, TASKS_API_PATH, USERS_API_PATH) 및 상세 API 경로 빌더
 ├── use-task-list.ts          # TaskDetail[]/사용자 비동기 조회 훅 (silent 갱신·replaceTask/removeTask)
 ├── use-task-dialogs.ts       # 등록·수정(최신 단건 사전 조회·취소/순번 방어)·삭제 모달 열림 상태 및 포커스 복원 훅
 ├── task-detail-guard.ts      # isRecord, isTaskStatus, isTaskDetail, extractTaskDetail(s) 공용 가드
@@ -31,10 +31,11 @@ src/app/(protected)/tasks/
 ### 🛠️ 개발 단계
 1. **tasks-workspace.tsx 및 use-task-dialogs.ts 소유 상태:**
    - 조회 훅: `useTaskList(assigneeId)` → `{ tasks: TaskDetail[], users, isLoading, error, isUsersLoading, usersError, refetchTasks, refetchUsers, replaceTask, removeTask }`.
-   - 필터: URL `searchParams.get('assigneeId') ?? ''`를 **단일 진실 공급원**으로 사용하며, URL `status`를 검증한 상태 필터와 로컬 정렬 선택(`sortOrder`), `sortTasks`로 표시 목록을 계산한다.
+   - 필터: URL `searchParams.get('assigneeId') ?? initialAssigneeId ?? ''`를 **단일 진실 공급원**으로 사용하며, URL `status`를 검증한 상태 필터와 로컬 정렬 선택(`sortOrder`), `sortTasks`로 표시 목록을 계산한다.
    - 카드 상태 변경·복구 훅: `useTaskCardActions({ onTaskUpdated: replaceTask, onAfterTaskMutated: handleSilentRefresh, onTaskMissing: handleTaskMissing })`.
    - 모달·포커스 훅(`useTaskDialogs`): `formState: { open, mode, task: TaskDetail | null }`, `deleteTarget: { id, title, version } | null`, 모달 열기 전 트리거 포커스 캡처 및 닫기 후 복원, 수정 진입 시 최신 단건 조회(`AbortController` + 순번 방어).
    - 목록 갱신 후 존재하지 않는 카드 ID의 stale/error 상태는 `pruneCardStates`로 정리한다.
+   - `TasksWorkspace`가 상태 필터·정렬 선택 바 바로 아래에 `모든 시간은 한국시간(KST) 기준으로 표시됩니다.` 안내를 1회 렌더링한다.
 2. **비동기 조회 및 `silent` 갱신 (`use-task-list.ts`):**
    - `AbortController` + `taskRequestSeqRef`로 취소 및 응답 역전 방어.
    - `refetchTasks({ silent: true })`: `isLoading`/`error`를 초기화하지 않고 목록을 갱신해 스크롤을 유지. 실패 시 `false` 반환 → 호출부가 경고 토스트로 구분 안내.
@@ -45,8 +46,8 @@ src/app/(protected)/tasks/
    - 수정 버튼(관리자) → `GET /api/tasks/:id` → `extractTaskDetail` 검증 후 `formState = { open: true, mode: 'edit', task: fetched }` (404면 토스트 + `handleTaskMissing`).
    - 삭제 버튼(관리자) → `deleteTarget = { id, title, version }`.
 5. **TaskList UI 상태:**
-   - `grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:items-stretch` 단일 반응형 그리드(PC는 같은 행의 두 카드끼리만 높이를 맞추고, 모바일은 각 카드 콘텐츠 높이로 자동 조절)로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음). 목록 상단(필터·정렬 아래)에 `모든 시간은 한국시간(KST) 기준으로 표시됩니다.` 안내를 1회 표시한다.
-   - 로딩: 카드형 스켈레톤 4개. 오류: 오류 메시지 + "다시 시도". 빈 목록: 전체/필터별 안내.
+   - `grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:items-stretch` 단일 반응형 그리드(PC는 같은 행의 두 카드끼리만 높이를 맞추고, 모바일은 각 카드 콘텐츠 높이로 자동 조절)로 PC·모바일 통합 (별도 테이블/모바일 컴포넌트 없음).
+   - 로딩: 카드형 스켈레톤 4개. 오류: 오류 메시지 + "다시 시도". 빈 목록: `assigneeId` 또는 `statusFilter !== 'ALL'`이면 `EMPTY_FILTERED_LIST`, 필터 미적용 시 `EMPTY_LIST` 표시.
 
 ## 🚨 3. 철벽 코드 컨벤션 및 제약 조건
 - **[300줄 분리 규칙]:** 단일 파일 300줄 초과 금지.
@@ -55,8 +56,7 @@ src/app/(protected)/tasks/
 
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
 - **U06:** 정렬 기본·선택·동률 및 완료 업무 분리, 상태 필터 URL 파싱.
-- **E05:** 정렬 선택과 메모 펼침·접기 동작.
-- **E02:** 전체/담당자 필터 URL 반영 및 결과 일치, 일반 사용자에게 등록·수정·삭제 버튼 미표시.
-- **E05:** 느린 조회와 빠른 필터 전환 경쟁 방어, 대시보드 이동 후 필터 유지, 목록 진입 시 `GET /api/tasks/:id` 0회(`e05-mobile-a11y.spec.ts`).
+- **E02(공유):** 일반 사용자 전체/담당자 필터 조회 및 본인·타인 업무 노출 분기(`e02-user-flow.spec.ts`).
+- **E05:** 정렬 선택과 메모 펼침·접기 동작, 느린 조회와 빠른 필터 전환 경쟁 방어, 대시보드 이동 후 필터 유지, 목록 진입 시 `GET /api/tasks/:id` 0회(`e05-async-isolation.spec.ts`, `e05-mobile-a11y.spec.ts`).
 - **E06:** XSS 형태 업무명이 스크립트 실행 없이 텍스트로 표시.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.

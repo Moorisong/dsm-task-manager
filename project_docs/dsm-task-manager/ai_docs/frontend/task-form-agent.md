@@ -19,7 +19,7 @@ src/app/(protected)/tasks/
 ├── task-form-dialog.tsx        # 'use client' TaskFormDialog (모달 레이아웃 및 하위 섹션 조합)
 ├── use-task-form.ts            # 'use client' 폼 입력·제출 잠금·requestId·409 최신 조회(fetchLatest) 상태 훅
 ├── task-form-helpers.ts        # 폼 값·제출 상태 타입, 초기값 상수, Zod 이슈 매핑, 검증(validateTaskForm)·전송(submitTaskRequest)
-├── task-form-fields.tsx        # 업무명·담당자(공용 Select)·마감일(min/만료 안내)·메모 입력 필드 및 재배정 안내 UI
+├── task-form-fields.tsx        # 업무명·담당자(공용 Select)·마감일(min/만료 안내)·메모 입력 필드, 실시간 글자 수(`{len} / 100자`, `{len} / 2000자`) 및 재배정 안내 UI
 └── task-conflict-panel.tsx     # 409 시 최신 서버 내용 vs 현재 입력 비교·"최신 버전 기준으로 다시 제출 준비" 버튼
 ```
 
@@ -27,7 +27,8 @@ src/app/(protected)/tasks/
 1. **Props:** `{ open: boolean; mode: 'create' | 'edit'; initialTask: TaskDetail | null; users: UserSummary[]; onClose: () => void; onSaved: (saved: TaskDetail, reassigned?: { from: string; to: string }) => Promise<void> | void; onTaskMissing?: () => Promise<void> | void }`.
 2. **소유 상태 (`useTaskForm`):** `form: TaskFormValues`(`title`, `assigneeId`, `dueDate`, `memo`, `version`), `ui: TaskFormSubmitState`(`fieldErrors`, `submitError`, `isSubmitting`, `isCheckingLatest`, `conflictLatest`, `pendingRetryCheck`, `requiresLatestCheck`, `readyNotice`), `requestIdRef`(create용 `crypto.randomUUID()`), `latestAbortRef`.
    - `open`이 true로 바뀔 때만 초기화(`mode === 'create'` → 빈 값 + 새 `requestId`; `mode === 'edit'` → `initialTask` 값 + `version`). **무관한 부모 리렌더링으로 입력값 초기화 금지.**
-3. **담당자 변경 미리보기:** `TaskFormFields`에서 `mode === 'edit' && assigneeId !== initialTask.assigneeId`이면 안내 문구 표시: `"담당자가 변경됩니다: {이전 이름} → {신규 이름}"`.
+   - `setField`에서 이미 필드 오류가 있는 필드를 수정하면 `validateTaskForm`을 즉시 재실행해 해당 필드 오류와 `API_ERROR_MESSAGES.VALIDATION` 배너를 실시간 해제함.
+3. **담당자 변경 미리보기:** `TaskFormFields`에서 `mode === 'edit' && initialTask !== null && form.assigneeId.length > 0 && form.assigneeId !== initialTask.assigneeId`이면 안내 문구 표시: `"담당자가 변경됩니다: {이전 이름} → {신규 이름}"`.
 4. **제출 흐름 (`handleSubmit`):**
    1) `submittingRef.current || isSubmitting || isCheckingLatest || (mode === 'edit' && (!initialTask || requiresLatestCheck))`이면 return.
    2) `validateTaskForm`으로 공유 스키마(`createTaskSchema` / `updateTaskSchema`) + **KST 오늘 기준 마감일 정책**(`isDueDateAllowedForCreate` / `isDueDateAllowedForUpdate`) 검증. 실패 시 `fieldErrors` 표시, 입력값 보존. (등록·미만료 수정 `min={todayKst}`, 이미 만료된 업무 수정은 기존 날짜 유지 허용 안내 표시)
@@ -43,7 +44,7 @@ src/app/(protected)/tasks/
       - `401` → 재로그인 안내.
       - `403` → 서버 메시지 우선 표시(`parsed.message || AUTH_ERROR_MESSAGES.FORBIDDEN`). `mode === 'edit'`이면 `requiresLatestCheck: true, pendingRetryCheck: true`로 재저장 차단.
       - `404` → 삭제·존재하지 않음 안내 토스트 + `onTaskMissing?.()` 호출 + 닫기.
-      - `409` (edit) → `requiresLatestCheck: true` 설정 후 `fetchLatest(initialTask.id)`로 최신 내용 조회 → **`TaskConflictPanel`에 최신 내용과 내 입력을 나란히 표시**. `fetchLatest` 실패 시에도 `requiresLatestCheck: true, pendingRetryCheck: true` 유지(404면 토스트 + `onTaskMissing?.()` + 닫기, 403은 서버 메시지 우선 표시). 사용자가 "최신 버전 기준으로 다시 제출 준비"를 **명시적으로 클릭**할 때만 `version = conflictLatest.version` 갱신 및 `requiresLatestCheck` 해제(자동 덮어쓰기·자동 재전송 금지).
+      - `409` (edit) → `requiresLatestCheck: true` 설정 후 `fetchLatest(initialTask.id)`로 최신 내용 조회 → **`TaskConflictPanel`에 최신 내용과 내 입력을 나란히 표시**. `fetchLatest` 실패 시에도 `requiresLatestCheck: true, pendingRetryCheck: true` 유지(404면 토스트 + `onTaskMissing?.()` + 닫기, 403은 서버 메시지 우선 표시). 사용자가 "최신 버전 기준으로 다시 제출 준비"를 **명시적으로 클릭**할 때만 `version = conflictLatest.version` 갱신 및 `requiresLatestCheck` 해제 및 초록 안내 배너(`readyNotice`) 표시(자동 덮어쓰기·자동 재전송 금지).
       - `409` (create) → "요청 식별자 충돌이 발생했습니다. 목록을 확인한 뒤 필요하면 새로 등록해 주세요."
       - `500`/네트워크/타임아웃(응답 유실) → edit는 `requiresLatestCheck: true, pendingRetryCheck: true`로 재저장 차단 및 "최신 상태 확인" 버튼 제공; create는 `requestId`를 유지한 채 수동 재시도 허용(서버 멱등성 보장).
 5. **닫기 확인:** 제출 중 닫기 차단 또는 취소 시 안전하게 종료(진행 중 `fetchLatest` abort).
@@ -57,7 +58,7 @@ src/app/(protected)/tasks/
 ## 🧪 4. 필수 테스트 케이스 및 검증 시나리오
 - **U01:** 공유 스키마 경계 검증(api-common과 중복 없이 폼 측 오류 매핑 동작은 E04에서 검증).
 - **E01:** 관리자 등록→수정(기존 값 표시)→재배정 안내·변경 전/후 토스트→영속성.
-- **E04:** 입력 오류·서버 오류·응답 유실 시 입력 보존. create 수동 재시도 시 동일 `requestId` 유지로 중복 생성 없음. edit 409 충돌 및 최신 조회 실패 시 `requiresLatestCheck`로 저장 비활성 유지, 최신 확인 후 명시적 재제출(`e04-uncertainty.spec.ts`).
+- **E04:** 입력 오류·과거 마감일 등록·변경 차단 및 만료 업무 기존 날짜 유지 수정·서버 오류·응답 유실 시 입력 보존. create 수동 재시도 시 동일 `requestId` 유지로 중복 생성 없음. edit 409 충돌 및 최신 조회 실패 시 `requiresLatestCheck`로 저장 비활성 유지, 최신 확인 후 명시적 재제출(`e04-uncertainty.spec.ts`).
 - **E05:** 저장 버튼 연속 클릭 차단.
 - **M01:** 모달 키보드 탐색·포커스 복원, 재배정 안내 가독성.
 - 각 테스트 상단 시나리오 ID·예상 결과 주석.

@@ -27,12 +27,12 @@ src/app/(protected)/dashboard/
 ```
 
 ### 🛠️ 개발 단계
-1. **page.tsx:** `getCurrentUser()` → 없으면 `/login`, `role !== 'ADMIN'`이면 `redirect('/tasks')`.
+1. **page.tsx:** `getCurrentUser()` → 없으면 `/login?reason=session-expired`(`LOGIN_SESSION_EXPIRED_PATH`), `role !== 'ADMIN'`이면 `redirect('/tasks')`.
 2. **dashboard-view.tsx 및 use-dashboard-data.ts (`dashboard-guard.ts`):**
    - `useDashboardData`에서 마운트 시 `GET /api/dashboard` (`timeout: READ_TIMEOUT_MS`, `AbortController`) 호출 후 `isDashboardResponse`로 런타임 응답을 검증한다.
    - 상태: `data: DashboardResponse | null`, `isLoading`, `error`, `isUnauthenticated`.
    - 상단에 기준 문구 고정 표시: **"현재 담당자 기준으로 집계됩니다."** + 수동 "새로고침" 버튼.
-   - 로딩·실패(재시도 버튼)·정상(요약 카드 + 막대그래프 + 상세 표) 분기.
+   - 로딩·실패(일반 오류는 재시도 버튼, 401은 `다시 로그인` 링크; 기조회 `data`가 있으면 오류 배너 하단에 기존 데이터 유지)·빈 데이터(`표시할 대시보드 데이터가 없습니다.`, 담당자 0명 표는 `표시할 담당자가 없습니다.`)·정상(요약 카드 + 막대그래프 + 상세 표) 분기.
    - `403`이면 안내 후 `/tasks` 이동, `401`이면 재로그인 안내.
 3. **DashboardSummary:** 전체(`total`), 미진행(`pending`), 진행중(`inProgress`), 완료(`completed`) 4개 카드. `buildTasksHref`로 전체 또는 상태 필터 링크 제공. 숫자 `tabular-nums`; `grid-cols-2 lg:grid-cols-4`.
 4. **WorkloadChart (순수 CSS):**

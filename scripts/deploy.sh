@@ -67,5 +67,5 @@ pm2 save
 EOF
 
 echo "3/3 로컬 헬스체크 확인 중..."
-ssh -p "${TARGET_PORT}" "${DEPLOY_USER}@${TARGET_HOST}" "curl -sI http://127.0.0.1:3100/login | head -n 1"
+ssh -p "${TARGET_PORT}" "${DEPLOY_USER}@${TARGET_HOST}" "curl -sI http://127.0.0.1:3002/login | head -n 1"
 echo "배포 완료!"

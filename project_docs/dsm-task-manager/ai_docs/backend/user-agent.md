@@ -15,12 +15,12 @@
 ```text
 src/app/api/users/route.ts            # GET → withApiHandler({ access: 'user', mutation: false, action: 'LIST_USERS' })
 src/server/users/
-├── current-user.ts                   # getCurrentUser(): Promise<CurrentUser | null>
-└── user.service.ts                   # listUsers(): Promise<UserSummary[]>, userExists(id): Promise<boolean>
+├── current-user.ts                   # getCurrentUser(request?: Request): Promise<CurrentUser | null>
+└── user.service.ts                   # USER_SUMMARY_SELECT, USER_SUMMARY_ORDER_BY, listUsers(): Promise<UserSummary[]>, userExists(id): Promise<boolean>
 ```
 
 ### 🛠️ 개발 단계
-1. **current-user.ts:** `auth()`로 세션 획득 → `session.user.id` 없음 → `null`. 있으면 `prisma.user.findUnique({ where: { id }, select: { id, displayName, role } })`. 사용자가 삭제·부재면 `null`(→ 401). 반환 타입 `CurrentUser = { id: string; displayName: string; role: 'ADMIN' | 'USER' }`.
+1. **current-user.ts:** `auth()`로 세션 획득(`auth()` 예외 시 `request` 쿠키를 전달해 `/api/auth/session`(`handlers.GET`)으로 폴백 조회) → `session.user.id` 없음 → `null`. 있으면 `prisma.user.findUnique({ where: { id }, select: { id, displayName, role } })`. 사용자가 삭제·부재면 `null`(→ 401). 반환 타입 `CurrentUser = { id: string; displayName: string; role: 'ADMIN' | 'USER' }`.
 2. **user.service.ts:**
    - `listUsers()`: `select: { id, displayName }`, `orderBy: [{ displayName: 'asc' }, { id: 'asc' }]`. 역할 필터 없음(기획상 전체 사용자).
    - `userExists(id)`: 담당자 검증용(task-command, task-query 필터 검증에서 사용).

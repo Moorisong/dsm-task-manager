@@ -14,30 +14,28 @@
 ### 📦 패키지 및 타깃 클래스 경로 구조
 ```text
 project_docs/dsm-task-manager/human_docs/infra/dsm-task-manager-infra.md   # 인수인계 SSOT
-(필요 시 사용자 승인 후 추가하는 최소 운영 스크립트)
-infra/scripts/backup-db.sh    # pg_dump -Fc + 0600 + 7일 보관 정리 (요청 시 작성, 과잉 자동화 금지)
+scripts/deploy.sh                                                         # rsync·빌드·PM2 단독 재기동·로컬 헬스체크 스크립트
 ```
 
 ### 🛠️ 개발 단계
 1. **배포 절차 (순서 고정):**
    1) 격리 환경에서 동일 커밋 전체 검증: [test-spec §2.2](../testing/test-spec.md)의 완료 게이트(단위·통합, 정적 검사, 최신 빌드, E2E 순)를 적용한다. 동일 커밋 검증 근거 및 환경 차이는 해당 규칙에 따라 확인한다.
-   2) 홈서버 별도 작업 경로에서 `npm ci`, `npx prisma generate`, 타입 검사·린트·빌드.
+   2) 홈서버 `DSM_APP`에서 `npm ci --no-audit --no-fund`, `npx prisma generate`, `.next` 정리 후 `npm run build`(타입 검사·린트는 1단계 격리 검증에서 수행).
    3) **배포 직전 운영 DB 백업** (`pg_dump -Fc`, `chmod 600`, 용량/종료 코드 확인).
    4) 사용자 승인 후 `MIGRATION_DATABASE_URL`로 `npx prisma migrate deploy`.
    5) 최초 배포 시에만 seed 실행 (`SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` 주입 → 완료 후 런타임 env에서 제거).
    6) `pm2 startOrReload ecosystem.config.cjs --only dsm-task-manager --update-env` (기존 서비스 무영향).
    7) Nginx 변경 시 `nginx -t` 통과 후 `sudo systemctl reload nginx`.
    8) 운영 수동 QA 수행 및 기록.
+   - 저장소 `scripts/deploy.sh`는 `.env.deploy` 또는 환경변수(필수 키: `DEPLOY_USER`, `REMOTE_APP_DIR`, `REMOTE_NODE_BIN`, `PM2_APP_NAME` / 호스트 선택 키: `DEPLOY_HOST`, `DEPLOY_PORT`, `INTERNAL_HOST`, `INTERNAL_PORT`, `EXTERNAL_HOST`, `EXTERNAL_PORT`, `ENV_DEPLOY_FILE`) 접속 정보로 rsync 동기화 → `npm ci --no-audit --no-fund` → `npx prisma generate` → `rm -rf .next`·`npm run build` → `pm2 startOrReload ecosystem.config.cjs --only "$PM2_APP_NAME" --update-env`(`DSM_LOGS_DIR` 미주입)·`pm2 save` → `http://127.0.0.1:3002/login` 헤더 확인을 수행한다. 테스트·DB 백업·마이그레이션·최초 seed·Nginx 변경은 별도 수동 수행한다.
 2. **운영 확인 (별도 모니터링 도구 미도입):**
    - 외부 HTTPS 접속, 관리자·일반 로그인 및 핵심 흐름, Discord 전송, DB 재접속, **기존 하루 서비스 정상 동작** 확인.
    - `pm2 status dsm-task-manager`, `pm2 logs dsm-task-manager --lines 50`, Nginx·PostgreSQL 로그/상태 확인.
    - PM2 재시작 정책 및 부팅 자동 시작 설정 확인.
 3. **백업 및 복구:**
-   - 매일 1회 `pg_dump -Fc` → `DSM_BACKUPS`, `chmod 600`, 7일 보관.
-   - 배포·마이그레이션 직전 추가 백업.
-   - 별도 테스트 DB에 `pg_restore`로 복원 검증.
-   - 동일 서버 디스크 장애 위험 안내 및 별도 저장소 복사 여부 운영 전 확정.
-   - 로그 7일 보관(기존 회전 정책과 충돌 금지).
+   - 정기 백업 자동화는 미구성 상태다. `DSM_BACKUPS`에는 초기 마이그레이션 덤프(`dsm_dev_migration.sql`, `0600`) 1개만 존재하며, 사용자 `crontab -l`, `root` crontab(`no crontab for root`), `/etc/cron.*` 및 systemd timer 모두에 등록된 DSM 정기 백업 스케줄이 없다.
+   - DB 복원 등 파괴적 작업은 사용자 승인 후 수행한다.
+   - 로그 회전은 시스템 기본 Nginx(14일)·PostgreSQL(10주) logrotate만 활성 상태다(`pm2-logrotate` 미구성).
 4. **장애 대응 매트릭스:**
 
 | 상황 | 조치 |
